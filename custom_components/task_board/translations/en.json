@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Task Board",
+        "description": "Sets up Task Board. Afterwards the “Task Board” card is available in your dashboard's card picker."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Task Board is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Task Board – Settings",
+        "description": "Enter a notify service per person below (e.g. notify.mobile_app_pixel_8). Leave empty for no reminder.",
+        "data": {
+          "retention_days": "Remove completed tasks after … days",
+          "reminder_lead_days": "Remind … days before due date (0 = same day)",
+          "reminder_time": "Reminder time"
+        }
+      }
+    }
+  },
+  "services": {
+    "add_task": {
+      "name": "Aufgabe hinzufügen",
+      "description": "Legt eine neue Aufgabe an.",
+      "fields": {
+        "title": {
+          "name": "Titel",
+          "description": "Was ist zu tun?"
+        },
+        "due": {
+          "name": "Fällig am",
+          "description": "Fälligkeitsdatum."
+        },
+        "assignees": {
+          "name": "Personen",
+          "description": "Wer ist zuständig?"
+        }
+      }
+    }
+  }
+}

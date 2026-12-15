@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Task Board",
+        "description": "Richtet das Task Board ein. Danach findest du die Karte „Task Board“ im Karten-Dialog deines Dashboards."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Task Board ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Task Board – Einstellungen",
+        "description": "Pro Person kannst du unten den Benachrichtigungsdienst eintragen (z. B. notify.mobile_app_pixel_8). Leer lassen = keine Erinnerung.",
+        "data": {
+          "retention_days": "Erledigte Aufgaben nach … Tagen entfernen",
+          "reminder_lead_days": "Erinnerung … Tage vor Fälligkeit (0 = am Tag selbst)",
+          "reminder_time": "Uhrzeit der Erinnerung"
+        }
+      }
+    }
+  },
+  "services": {
+    "add_task": {
+      "name": "Aufgabe hinzufügen",
+      "description": "Legt eine neue Aufgabe an.",
+      "fields": {
+        "title": {
+          "name": "Titel",
+          "description": "Was ist zu tun?"
+        },
+        "due": {
+          "name": "Fällig am",
+          "description": "Fälligkeitsdatum."
+        },
+        "assignees": {
+          "name": "Personen",
+          "description": "Wer ist zuständig?"
+        }
+      }
+    }
+  }
+}

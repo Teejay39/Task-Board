@@ -1,0 +1,14 @@
+add_task:
+  fields:
+    title:
+      required: true
+      selector:
+        text:
+    due:
+      selector:
+        date:
+    assignees:
+      selector:
+        entity:
+          domain: person
+          multiple: true
