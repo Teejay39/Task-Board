@@ -138,11 +138,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await mgr.async_load()
     hass.data[DOMAIN] = mgr
 
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     entry.async_on_unload(
         async_track_time_interval(hass, mgr.async_maintenance, timedelta(minutes=15))
     )
     await mgr.async_maintenance()  # direkt beim Start einmal prüfen
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Optionen geändert: Karten sofort aktualisieren (kein Neuladen nötig)."""
+    mgr = hass.data.get(DOMAIN)
+    if mgr:
+        mgr.push_update()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

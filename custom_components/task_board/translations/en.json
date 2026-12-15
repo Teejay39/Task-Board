@@ -14,12 +14,17 @@
     "step": {
       "init": {
         "title": "Task Board – Settings",
-        "description": "Enter a notify service per person below (e.g. notify.mobile_app_pixel_8). Leave empty for no reminder.",
+        "description": "Choose which people can be selected in the card. With no selection, all people are shown.",
         "data": {
           "retention_days": "Remove completed tasks after … days",
           "reminder_lead_days": "Remind … days before due date (0 = same day)",
-          "reminder_time": "Reminder time"
+          "reminder_time": "Reminder time",
+          "persons": "People to choose from (empty = all)"
         }
+      },
+      "notify": {
+        "title": "Task Board – Notifications",
+        "description": "Enter the notify service of each person's phone, e.g. notify.mobile_app_pixel_8. Leave empty for no reminder for that person."
       }
     }
   },

@@ -14,12 +14,17 @@
     "step": {
       "init": {
         "title": "Task Board – Einstellungen",
-        "description": "Pro Person kannst du unten den Benachrichtigungsdienst eintragen (z. B. notify.mobile_app_pixel_8). Leer lassen = keine Erinnerung.",
+        "description": "Lege fest, welche Personen in der Karte zur Auswahl stehen. Ohne Auswahl werden alle Personen angezeigt.",
         "data": {
           "retention_days": "Erledigte Aufgaben nach … Tagen entfernen",
           "reminder_lead_days": "Erinnerung … Tage vor Fälligkeit (0 = am Tag selbst)",
-          "reminder_time": "Uhrzeit der Erinnerung"
+          "reminder_time": "Uhrzeit der Erinnerung",
+          "persons": "Personen zur Auswahl (leer = alle)"
         }
+      },
+      "notify": {
+        "title": "Task Board – Benachrichtigungen",
+        "description": "Trage pro Person den Benachrichtigungsdienst des Handys ein, z. B. notify.mobile_app_pixel_8. Leer lassen = keine Erinnerung für diese Person."
       }
     }
   },

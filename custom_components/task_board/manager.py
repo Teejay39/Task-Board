@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_LEAD_DAYS,
     CONF_NOTIFY,
+    CONF_PERSONS,
     CONF_REMINDER_TIME,
     CONF_RETENTION_DAYS,
     DEFAULT_LEAD_DAYS,
@@ -74,7 +75,15 @@ class TaskManager:
         return {
             "tasks": list(self.tasks.values()),
             "retention_days": self.retention_days,
+            "persons": list(self.entry.options.get(CONF_PERSONS, [])),
         }
+
+    @callback
+    def push_update(self) -> None:
+        """Aktuellen Stand (z. B. nach Änderung der Optionen) an alle Karten senden."""
+        payload = self.snapshot()
+        for listener in list(self._listeners):
+            listener(payload)
 
     @callback
     def subscribe(self, listener: Callable[[dict[str, Any]], None]) -> Callable[[], None]:

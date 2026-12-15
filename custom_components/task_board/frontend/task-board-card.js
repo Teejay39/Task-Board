@@ -22,6 +22,13 @@ const today = () => {
   const n = new Date();
   return new Date(n.getFullYear(), n.getMonth(), n.getDate());
 };
+const ymd = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const tomorrow = () => {
+  const t = today();
+  t.setDate(t.getDate() + 1);
+  return ymd(t);
+};
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const STYLE = `
@@ -118,6 +125,9 @@ class TaskBoardCard extends HTMLElement {
         (data) => {
           this._tasks = data.tasks;
           this._retention = data.retention_days;
+          this._allowed = data.persons || [];
+          this._personSig = "";
+          this._renderPersons();
           this._renderList();
         },
         { type: "task_board/subscribe" }
@@ -135,8 +145,11 @@ class TaskBoardCard extends HTMLElement {
 
   _persons() {
     if (!this._hass) return [];
+    // Vorrang: YAML der Karte > Einstellung der Integration > alle Personen
     const ids = this._config.persons?.length
       ? this._config.persons
+      : this._allowed?.length
+      ? this._allowed
       : Object.keys(this._hass.states).filter((id) => id.startsWith("person."));
     return ids.filter((id) => this._hass.states[id]).map((id) => this._hass.states[id]);
   }
@@ -154,7 +167,7 @@ class TaskBoardCard extends HTMLElement {
     root.replaceChildren(h("style", { textContent: STYLE }));
 
     this._title = h("input", { type: "text", placeholder: "Neue Aufgabe", "aria-label": "Titel", maxLength: 200 });
-    this._date = h("input", { type: "date", "aria-label": "Fällig am" });
+    this._date = h("input", { type: "date", value: tomorrow(), "aria-label": "Fällig am" });
     this._chips = h("div", { class: "row" });
     this._submit = h("button", { class: "primary", type: "submit", text: "Hinzufügen" });
     this._cancel = h("button", { type: "button", text: "Abbrechen", hidden: true, onclick: () => this._resetForm() });
@@ -204,7 +217,7 @@ class TaskBoardCard extends HTMLElement {
   _resetForm() {
     this._editing = null;
     this._title.value = "";
-    this._date.value = "";
+    this._date.value = tomorrow();
     this._selected.clear();
     this._submit.textContent = "Hinzufügen";
     this._cancel.hidden = true;
@@ -284,11 +297,12 @@ class TaskBoardCard extends HTMLElement {
     const open = this._tasks.filter((t) => !t.done).sort(byDue);
     const done = this._tasks.filter((t) => t.done).sort((a, b) => b.done_at.localeCompare(a.done_at));
 
-    this._listEl.replaceChildren(
+    const children = [
       ...(open.length ? open.map((t) => this._row(t)) : [h("div", { class: "empty", text: "Nichts zu tun." })]),
       done.length ? h("div", { class: "divider", text: "Erledigt" }) : null,
-      ...done.map((t) => this._row(t))
-    );
+      ...done.map((t) => this._row(t)),
+    ].filter(Boolean);
+    this._listEl.replaceChildren(...children);
   }
 }
 
