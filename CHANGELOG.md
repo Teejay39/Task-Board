@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- **Fixed:** In the mini display the people's pictures were not lined up: depending on how many people a task had, they sat further left or right and overlapped. The pictures now have a fixed column of their own, left-aligned, so title, pictures and due date stand neatly below each other in every row.
+
 ## 0.8.1
 
 - **Changed:** The mini display (`custom:task-board-badge`) now also lists the next tasks below the numbers, each with its due date (overdue in red, "Today 18:00", "Tomorrow", then the date) and the assigned people. New options: `items` (how many tasks, default 3, `0` = numbers only) and `show_persons`. With `show: overdue` only overdue tasks are listed. The card height adapts automatically.

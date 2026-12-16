@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.8.1";
+const CARD_VERSION = "0.8.2";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -1156,9 +1156,15 @@ const BADGE_STYLE = `
   .row .d { flex: none; color: var(--secondary-text-color); white-space: nowrap; font-size: 0.8125rem; }
   .row .d.late { color: var(--error-color, #db4437); }
   .row .d.soon { color: var(--warning-color, #ffa600); }
-  .row img, .row .ini { width: 18px; height: 18px; border-radius: 50%; flex: none; object-fit: cover; background: var(--secondary-background-color); font-size: 0.625rem; display: inline-flex; align-items: center; justify-content: center; }
-  .row .who { display: inline-flex; flex: none; }
-  .row .who > * + * { margin-left: -5px; box-shadow: 0 0 0 1.5px var(--card-background-color, #fff); }
+  .row img, .row .ini { width: 20px; height: 20px; border-radius: 50%; flex: none; object-fit: cover; background: var(--secondary-background-color); font-size: 0.625rem; display: inline-flex; align-items: center; justify-content: center; }
+  .row .who { display: inline-flex; flex: none; gap: 3px; width: var(--who-w, auto); }
+  .row .d { text-align: right; }
+  @supports (grid-template-columns: subgrid) {
+    .next { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 3px; }
+    .next.nowho { grid-template-columns: minmax(0, 1fr) auto; }
+    .row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+    .row .who { width: auto; }
+  }
   ha-card { padding-top: 6px; padding-bottom: 6px; }
   .badge { align-items: flex-start; }
   .ico { margin-top: 5px; }
@@ -1266,9 +1272,14 @@ class TaskBoardBadge extends HTMLElement {
     return { text: date + time, cls: "", full: this._t("due_in", { n: diff, date }) + time };
   }
 
+  _people(task) {
+    if (this._cfg.show_persons === false) return [];
+    return (task.assignees || []).map((id) => this._hass?.states[id]).filter(Boolean).slice(0, 3);
+  }
+
+  /* Immer ein Feld (auch leer), damit Bilder und Datum in allen Zeilen untereinander stehen */
   _who(task) {
-    const states = (task.assignees || []).map((id) => this._hass?.states[id]).filter(Boolean).slice(0, 3);
-    if (!states.length || this._cfg.show_persons === false) return null;
+    const states = this._people(task);
     return h("span", { class: "who" }, states.map((st) => {
       const name = st.attributes.friendly_name || st.entity_id;
       return st.attributes.entity_picture
@@ -1314,19 +1325,20 @@ class TaskBoardBadge extends HTMLElement {
     const label = this._cfg.title !== undefined ? this._cfg.title : this._cfg.person === "me" ? this._t("badge_mine") : this._t("title");
     const summary = [label, ...parts.map((p) => p.textContent)].filter(Boolean).join(": ").replace(/: /, ": ");
     const tap = this._tapAction();
+    const widest = Math.max(0, ...next.map((t) => this._people(t).length));
     const rows = next.map((t) => {
       const due = this._due(t);
       return h("span", { class: "row", role: "listitem" },
         h("span", { class: `t${t.priority === "high" ? " hi" : ""}`, text: t.title }),
-        this._who(t),
-        due ? h("span", { class: `d ${due.cls}`, text: due.text }) : null);
+        widest ? this._who(t) : null,
+        h("span", { class: `d ${due ? due.cls : ""}`, text: due ? due.text : "" }));
     });
     const spoken = next.map((t) => { const d = this._due(t); return d ? `${t.title} (${d.full})` : t.title; });
     const summaryFull = spoken.length ? `${summary}. ${spoken.join(", ")}` : summary;
     const inner = [
       h("span", { class: `ico${late ? " late" : ""}` }, h("ha-icon", { icon: this._cfg.icon || BADGE_DEFAULTS.icon })),
       h("span", { class: "txt" }, label ? h("span", { class: "label", text: label }) : null, h("span", { class: "main" }, parts),
-        rows.length ? h("span", { class: "next", role: "list" }, rows) : null),
+        rows.length ? h("span", { class: `next${widest ? "" : " nowho"}`, role: "list", style: `--who-w: ${widest * 20 + (widest - 1) * 3}px` }, rows) : null),
     ];
     const el = tap
       ? h("button", { type: "button", class: "badge", "aria-label": summaryFull, onclick: () => this._fireTap() }, inner)
