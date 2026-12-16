@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- **Fixed:** Version 0.3.0 was published with an incomplete set of files. This release contains the complete 0.3.0 changes, so every feature listed under 0.3.0 now works as described.
+
 ## 0.3.0
 
 - **New:** English and German. Language is a setting of the integration (automatic, Deutsch, English) and applies to the card and to notifications.
