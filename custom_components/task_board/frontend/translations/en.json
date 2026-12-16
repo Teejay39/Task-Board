@@ -78,7 +78,7 @@
   "ed_details": "Details shown per task",
   "ed_form_style": "Form",
   "ed_form_fields": "Fields in the form",
-  "ed_quick_add": "Quick entry (e.g. “Trash tomorrow @Julia !”)",
+  "ed_quick_add": "Quick entry (e.g. “Trash tomorrow @Anna !”)",
   "ed_show_stats": "Show statistics (who completed how much)",
   "ed_stats_period": "Statistics period",
   "opt_period_week": "7 days",
@@ -115,8 +115,10 @@
   "delete_task": "Delete “{title}”",
   "count_aria": "{n} tasks",
   "opt_group_list": "List",
-  "ed_list": "List (empty = all lists)",
+  "ed_list": "List (empty = all lists, new name = gets created)",
   "opt_list_all": "All lists",
   "opt_detail_list": "List",
-  "opt_field_list": "List"
+  "opt_field_list": "List",
+  "list_ph": "List (type a new name to create one)",
+  "list_new": "➕ New list “{name}” will be created"
 }

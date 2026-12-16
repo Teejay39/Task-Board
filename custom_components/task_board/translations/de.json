@@ -142,7 +142,7 @@
         },
         "list": {
           "name": "Liste",
-          "description": "Name oder ID der Liste. Leer = Allgemein."
+          "description": "Name der Liste. Gibt es sie noch nicht, wird sie angelegt. Leer = Allgemein."
         }
       }
     },

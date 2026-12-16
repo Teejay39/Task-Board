@@ -27,7 +27,9 @@ const loadLanguage = async (lang) => {
 const usableLang = (lang) => (TR[lang] ? lang : TR[lang.split("-")[0]] ? lang.split("-")[0] : "en");
 
 const ALL_DETAILS = ["due", "repeat", "persons", "category", "notes", "list"];
-const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons", "priority", "category", "list", "notes"];
+const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons", "priority", "list", "category", "notes"];
+/* Kategorien sind eine Unterteilung innerhalb einer Liste und standardmäßig nicht im Formular (per form_fields einschaltbar) */
+const DEFAULT_FIELDS = ALL_FIELDS.filter((f) => f !== "category");
 const DEFAULTS = {
   language: "auto",
   list: "",
@@ -44,7 +46,7 @@ const DEFAULTS = {
   stats_period: "week",
   details: ALL_DETAILS,
   form_style: "collapsed",
-  form_fields: ALL_FIELDS,
+  form_fields: DEFAULT_FIELDS,
   quick_add: true,
 };
 
@@ -96,7 +98,7 @@ const MINE_KEY = "task-board-only-mine";
 const PRIO_ORDER = { high: 0, normal: 1, low: 2 };
 
 /* ===================== Schnelleingabe =====================
-   "Wäsche abnehmen morgen 18:00 @Julia #Haushalt !"
+   "Wäsche abnehmen morgen 18:00 @Anna #Haushalt !"
    @Name, #Kategorie und ! werden überall erkannt. Datum und Uhrzeit nur am Ende,
    damit Titel wie "Heute Abend kochen" nicht verändert werden. */
 const WEEKDAYS = {
@@ -195,6 +197,8 @@ const STYLE = `
     color: var(--primary-text-color); background: none;
   }
   .chip.q, .chip.mine, .chip.cat, .chip.name { padding: 4px 12px; }
+  .sub { padding-left: 12px; border-left: 2px solid var(--divider-color); margin-left: 4px; }
+  select.prio-select { flex: 0 1 240px; }
   button.chip { min-height: 32px; }
   .chip.avatar-only { padding: 3px; }
   button.chip[aria-pressed=true] { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
@@ -389,19 +393,33 @@ class TaskBoardCard extends HTMLElement {
   }
 
   /* ---------- Aufbau ---------- */
-  /* Aktive Liste dieser Karte (Option "list" = ID oder Name); null = alle Listen */
-  _activeList() {
-    const want = String(this._cfg.list || "").trim().toLowerCase();
-    if (!want) return null;
-    const hit = this._lists.find((l) => l.id.toLowerCase() === want || l.name.toLowerCase() === want);
-    return hit ? hit.id : null;
+  /* Liste dieser Karte (Option "list" = ID oder Name): {id, raw}. id ist null, wenn es die Liste noch nicht gibt
+     (sie wird dann beim ersten Eintrag angelegt). null = alle Listen. */
+  _scope() {
+    const raw = String(this._cfg.list || "").trim();
+    if (!raw) return null;
+    return { id: this._findList(raw), raw };
   }
-  _showLists() { return this._lists.length > 1 && !this._activeList(); }
+  _findList(text) {
+    const want = String(text || "").trim().toLowerCase();
+    if (!want) return null;
+    return this._lists.find((l) => l.id.toLowerCase() === want || l.name.toLowerCase() === want)?.id ?? null;
+  }
+  _listsShown() { return this._lists.length > 1 && !this._scope(); } // Chips und Gruppen
+  _canPickList() { return this._hasField("list") && !this._scope(); } // Eingabefeld im Formular
   _listName(id) { return this._lists.find((l) => l.id === id)?.name || id; }
-  _fillLists(value = this._listSel?.value) {
-    if (!this._listSel) return;
-    this._listSel.replaceChildren(...this._lists.map((l) => h("option", { value: l.id, text: l.name })));
-    this._listSel.value = this._lists.some((l) => l.id === value) ? value : this._lists[0]?.id || "";
+  _fillLists() {
+    if (!this._listOptions) return;
+    this._listOptions.replaceChildren(...this._lists.map((l) => h("option", { value: l.name })));
+    this._updateListHint();
+  }
+  /* Hinweis, wenn der getippte Name noch keine Liste ist */
+  _updateListHint() {
+    if (!this._listHint) return;
+    const text = this._listInput.value.trim();
+    const isNew = this._canPickList() && !!text && !this._findList(text);
+    this._listHint.hidden = !isNew;
+    this._listHint.textContent = isNew ? this._t("list_new", { name: text }) : "";
   }
 
   _defaultDate() { return this._defaultDays == null ? "" : addDays(this._defaultDays); }
@@ -435,9 +453,15 @@ class TaskBoardCard extends HTMLElement {
     this._rotateText = h("span");
     this._rotateRow = h("label", { class: "rot", hidden: true }, this._rotateBox, this._rotateText);
     this._rowDate = h("div", { class: "row" }, this._date, this._time, this._repeat);
-    this._listSel = h("select");
-    this._rowMeta = h("div", { class: "row" }, this._priority, this._category, this._listSel, this._catList);
-    this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._notes);
+    this._listInput = h("input", { type: "text", maxLength: 40, autocomplete: "off", oninput: () => { this._updateListHint(); this._renderCategories(); } });
+    this._listInput.setAttribute("list", "tb-lists");
+    this._listOptions = h("datalist", { id: "tb-lists" });
+    this._listHint = h("div", { class: "hint", hidden: true, "aria-live": "polite" });
+    this._priority.classList.add("prio-select");
+    this._rowMeta = h("div", { class: "row" }, this._priority);
+    this._rowList = h("div", { class: "row" }, this._listInput, this._listOptions);
+    this._rowCat = h("div", { class: "row sub" }, this._category, this._catList); // Unterebene der Liste
+    this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._rowList, this._listHint, this._rowCat, this._notes);
     this._stats = h("div", { class: "stats", hidden: true });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
     this._filters = h("div", { class: "row filters", hidden: true });
@@ -496,8 +520,12 @@ class TaskBoardCard extends HTMLElement {
     this._chips.hidden = !has("persons") || !this._chips.childNodes.length;
     this._priority.hidden = !has("priority");
     this._category.hidden = !has("category");
-    this._listSel.hidden = !(has("list") && this._showLists());
-    this._rowMeta.hidden = !(has("priority") || has("category") || !this._listSel.hidden);
+    this._rowCat.hidden = !has("category");
+    this._listInput.hidden = !this._canPickList();
+    this._rowList.hidden = this._listInput.hidden;
+    this._rowMeta.hidden = !has("priority");
+    this._updateListHint();
+    this._renderCategories();
     this._notes.hidden = !has("notes");
     this._syncRotate();
   }
@@ -558,7 +586,8 @@ class TaskBoardCard extends HTMLElement {
     this._repeat.setAttribute("aria-label", t("repeat"));
     this._rotateText.textContent = t("rotate");
     this._priority.setAttribute("aria-label", t("priority"));
-    this._listSel.setAttribute("aria-label", t("list"));
+    this._listInput.setAttribute("aria-label", t("list"));
+    this._listInput.placeholder = t("list_ph");
     this._category.placeholder = t("category_ph");
     this._category.setAttribute("aria-label", t("category"));
     this._notes.placeholder = t("notes_ph");
@@ -595,9 +624,21 @@ class TaskBoardCard extends HTMLElement {
     this._renderList();
   }
 
+  /* Welche Liste ist im Formular gewählt? null = egal (Feld nicht sichtbar) */
+  _formListId() {
+    const scope = this._scope();
+    if (scope) return scope.id || "\u0000new";
+    if (!this._canPickList()) return null;
+    const text = this._listInput.value.trim();
+    return text ? this._findList(text) || "\u0000new" : "general"; // "\u0000new" = Liste gibt es noch nicht
+  }
+
+  /* Kategorie-Vorschläge: nur die der gewählten Liste (eine neue Liste hat noch keine) */
   _renderCategories() {
     if (!this._catList) return;
-    const cats = [...new Set(this._tasks.map((t) => t.category).filter(Boolean))].sort();
+    const list = this._formListId();
+    const tasks = list === null ? this._tasks : this._tasks.filter((t) => (t.list || "general") === list);
+    const cats = [...new Set(tasks.map((t) => t.category).filter(Boolean))].sort();
     this._catList.replaceChildren(...cats.map((c) => h("option", { value: c })));
   }
 
@@ -668,7 +709,7 @@ class TaskBoardCard extends HTMLElement {
     this._fillRepeat("");
     this._fillPriority("normal");
     this._rotateBox.checked = false;
-    this._fillLists(this._lists[0]?.id);
+    this._listInput.value = "";
     this._selected.clear();
     this._submit.textContent = this._t("add");
     this._cancel.hidden = true;
@@ -688,7 +729,7 @@ class TaskBoardCard extends HTMLElement {
     this._fillRepeat(task.repeat ? `${task.repeat.unit}:${task.repeat.every}` : "");
     this._fillPriority(task.priority || "normal");
     this._category.value = task.category || "";
-    this._fillLists(task.list);
+    this._listInput.value = task.list ? this._listName(task.list) : "";
     this._notes.value = task.notes || "";
     this._rotateBox.checked = !!(task.rotation && task.rotation.length);
     this._selected = new Set(task.rotation && task.rotation.length ? task.rotation : task.assignees);
@@ -728,7 +769,7 @@ class TaskBoardCard extends HTMLElement {
       }
       if (has("priority")) payload.priority = this._priority.value;
       if (has("category")) payload.category = this._category.value.trim();
-      if (has("list") && this._showLists()) payload.list = this._listSel.value;
+      if (this._canPickList()) payload.list = this._listInput.value.trim();
       if (has("notes")) payload.notes = this._notes.value.trim();
       await this._call(payload);
     } else {
@@ -741,7 +782,7 @@ class TaskBoardCard extends HTMLElement {
         title: p.title || raw,
         due: dueOf(date, date ? time : ""),
         assignees: [...new Set([...this._selected, ...p.persons])],
-        list: this._activeList() || (has("list") && this._showLists() ? this._listSel.value : ""),
+        list: this._scope() ? this._scope().raw : this._canPickList() ? this._listInput.value.trim() : "",
         rotation: this._rotateOn() ? [...new Set([...this._selected, ...p.persons])] : [],
         repeat: unit && has("repeat") ? { unit, every: Number(every) } : null,
         priority: p.priority || (has("priority") ? this._priority.value : "normal"),
@@ -806,7 +847,7 @@ class TaskBoardCard extends HTMLElement {
     else if (due) meta.push(h("span", { class: `due ${due.cls}`, text: due.text }));
     if (d.includes("repeat") && task.repeat && !task.done) meta.push(h("span", { text: `↻ ${this._repeatLabel(task.repeat)}` }));
     if (d.includes("category") && task.category) meta.push(h("span", { class: "chip cat", text: `#${task.category}` }));
-    if (d.includes("list") && this._showLists() && (task.list || "general") !== "general") meta.push(h("span", { class: "chip cat", text: `📂 ${this._listName(task.list || "general")}` }));
+    if (d.includes("list") && this._listsShown() && (task.list || "general") !== "general") meta.push(h("span", { class: "chip cat", text: `📂 ${this._listName(task.list || "general")}` }));
     if (d.includes("persons"))
       for (const s of task.assignees.map((id) => this._hass?.states[id]).filter(Boolean))
         meta.push(this._personChip(s, this._cfg.person_display));
@@ -891,9 +932,9 @@ class TaskBoardCard extends HTMLElement {
 
   _renderList() {
     if (!this._listEl || !this._hass) return;
-    const activeList = this._activeList();
+    const scope = this._scope();
     let base = this._tasks;
-    if (activeList) base = base.filter((t) => (t.list || "general") === activeList);
+    if (scope) base = base.filter((t) => !!scope.id && (t.list || "general") === scope.id);
     let visible = base;
     if (this._onlyMine && this._meId) visible = visible.filter((t) => t.assignees.includes(this._meId));
     if (this._filter.size) visible = visible.filter((t) => t.assignees.some((a) => this._filter.has(a)));
@@ -973,7 +1014,7 @@ class TaskBoardCardEditor extends HTMLElement {
         schema: [
           { name: "title", selector: { text: {} } },
           { name: "language", selector: select([{ value: "auto", label: tr(lang, "opt_auto") }, { value: "de", label: "Deutsch" }, { value: "en", label: "English" }], { custom_value: true }) },
-          { name: "list", selector: select(listOptions) },
+          { name: "list", selector: select(listOptions, { custom_value: true }) },
           { name: "persons", selector: { entity: { domain: "person", multiple: true } } },
         ],
       },

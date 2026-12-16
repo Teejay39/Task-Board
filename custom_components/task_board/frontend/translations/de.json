@@ -78,7 +78,7 @@
   "ed_details": "Angezeigte Angaben pro Aufgabe",
   "ed_form_style": "Formular",
   "ed_form_fields": "Felder im Formular",
-  "ed_quick_add": "Schnelleingabe (z. B. „Müll morgen @Julia !“)",
+  "ed_quick_add": "Schnelleingabe (z. B. „Müll morgen @Anna !“)",
   "ed_show_stats": "Auswertung anzeigen (wer wie viel erledigt hat)",
   "ed_stats_period": "Zeitraum der Auswertung",
   "opt_period_week": "7 Tage",
@@ -115,8 +115,10 @@
   "delete_task": "„{title}“ löschen",
   "count_aria": "{n} Aufgaben",
   "opt_group_list": "Liste",
-  "ed_list": "Liste (leer = alle Listen)",
+  "ed_list": "Liste (leer = alle Listen, neuer Name = wird angelegt)",
   "opt_list_all": "Alle Listen",
   "opt_detail_list": "Liste",
-  "opt_field_list": "Liste"
+  "opt_field_list": "Liste",
+  "list_ph": "Liste (neue einfach eintippen)",
+  "list_new": "➕ Neue Liste „{name}“ wird angelegt"
 }

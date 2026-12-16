@@ -191,13 +191,38 @@ class TaskManager:
                 defs.append({"id": list_id, "name": name[:40]})
         return defs
 
-    def resolve_list(self, value: Any) -> str:
-        """ID oder Name einer Liste -> ID. Unbekanntes ergibt die Standardliste."""
+    def find_list(self, value: Any) -> str | None:
+        """ID oder Name einer vorhandenen Liste -> ID, sonst None."""
         text = str(value or "").strip()
+        if not text:
+            return None
+        folded = text.casefold()
         for item in self.list_defs():
-            if text in (item["id"], item["name"]) or text.casefold() == item["name"].casefold():
+            if folded in (item["id"], item["name"].casefold()) or slugify(text) == item["id"]:
                 return item["id"]
-        return DEFAULT_LIST
+        return None
+
+    def resolve_list(self, value: Any) -> str:
+        """ID oder Name einer Liste -> ID. Leeres/Unbekanntes ergibt die Standardliste."""
+        return self.find_list(value) or DEFAULT_LIST
+
+    def ensure_list(self, value: Any) -> str:
+        """Wie resolve_list, legt aber eine neue Liste an, wenn es den Namen noch nicht gibt.
+
+        Die Liste landet in den Optionen der Integration (dort lässt sie sich auch wieder löschen);
+        das Neuladen der Integration legt die zugehörige To-do-Entität an.
+        """
+        found = self.find_list(value)
+        if found:
+            return found
+        name = str(value or "").strip()[:40]
+        if not name:
+            return DEFAULT_LIST
+        names = [*(self._opt(CONF_LISTS, []) or []), name]
+        self.hass.config_entries.async_update_entry(
+            self.entry, options={**self.entry.options, CONF_LISTS: names}
+        )
+        return self.find_list(name) or DEFAULT_LIST
 
     def list_of(self, task: dict[str, Any]) -> str:
         """Liste der Aufgabe (gelöschte Listen -> Standardliste)."""
@@ -309,7 +334,7 @@ class TaskManager:
                 "priority": priority,
                 "category": category,
                 "rotation": list(rotation or []),
-                "list": self.resolve_list(list_id),
+                "list": self.ensure_list(list_id),
             }
         )
         self.tasks[task["id"]] = task
@@ -351,7 +376,7 @@ class TaskManager:
             elif key == "rotation":
                 value = list(dict.fromkeys(str(p) for p in value or []))
             elif key == "list":
-                value = self.resolve_list(value)
+                value = self.ensure_list(value)
             elif key == "notes":
                 value = str(value or "")[:500]
             elif key == "category":

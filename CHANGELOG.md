@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- **New:** Lists can be created right in the card. The list field in the form suggests your lists while you type, and a new name creates a new list when you save. A note shows when that is about to happen.
+- **New:** A card with `list: Garden` for a list that doesn't exist yet shows an empty board and creates the list with its first task. The card editor accepts a new list name as well.
+- **New:** `task_board.add_task` creates the list from `list` if it doesn't exist.
+- **Changed:** Categories are now a sub-level of the list. The category field sits below the list field, indented, and suggests only the categories used in the chosen list. It is no longer in the form by default (add `category` to `form_fields` to show it). Existing categories stay and still show on the tasks, and `#Category` in the quick entry still works.
+- **Changed:** The list field is available even when there is only the "General" list, so that the first extra list can be created from the card.
+
 ## 0.6.0
 
 **Lists**
@@ -39,7 +47,7 @@
 **Card**
 - **New:** Collapsible form. By default only the title field is shown, a small arrow opens date, time, repeat, people, priority, category and notes.
 - **New:** The list is grouped (Overdue, Today, Tomorrow, This week, Later, No date). Alternatively group by person or category, or don't group at all.
-- **New:** Quick entry: type `Laundry tomorrow 18:00 @Julia #Household !` and the date, time, person, category and priority are recognised (English and German).
+- **New:** Quick entry: type `Laundry tomorrow 18:00 @Anna #Household !` and the date, time, person, category and priority are recognised (English and German).
 - **New:** Notes, priority (low, normal, high) and category for every task.
 - **New:** Filter by person, optional counter of open tasks.
 - **New:** Everything is customisable per card: show people as picture and name, picture only or name only (separately for the list and the form), compact spacing, which details each task shows, which fields the form has, show or hide completed tasks and more.
