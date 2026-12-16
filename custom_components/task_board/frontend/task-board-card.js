@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.9.0";
+const CARD_VERSION = "0.9.1";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -1177,7 +1177,7 @@ class TaskBoardCardEditor extends HTMLElement {
 
 /* ===================== Mini-Anzeige (Badge) =====================
    Winzige, rein anzeigende Karte: "3 offen · 1 überfällig". Optional mit Tippen-Aktion (z. B. die große Karte öffnen). */
-const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", items: 3, show_persons: true, language: "auto" };
+const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", items: 3, show_persons: true, days: 0, show_undated: true, language: "auto" };
 
 const BADGE_STYLE = `
   [hidden] { display: none !important; }
@@ -1289,9 +1289,18 @@ class TaskBoardBadge extends HTMLElement {
     const person = this._cfg.person === "me" ? this._meId() : this._cfg.person;
     if (this._cfg.person && person) tasks = tasks.filter((t) => t.assignees.includes(person));
     const late = (t) => !!t.due && daysFromToday(t.due) < 0;
+    const days = this._dayLimit();
+    // Zeitfenster: Überfälliges und alles bis heute + `days` Tage; Aufgaben ohne Datum nach Einstellung
+    if (days) tasks = tasks.filter((t) => (t.due ? daysFromToday(t.due) <= days : this._cfg.show_undated !== false));
     const next = [...tasks].filter((t) => this._cfg.show !== "overdue" || late(t))
       .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999") || (PRIO_ORDER[a.priority || "normal"] - PRIO_ORDER[b.priority || "normal"]) || (a.created || "").localeCompare(b.created || ""));
     return { open: tasks.length, overdue: tasks.filter(late).length, next: next.slice(0, this._itemCount()) };
+  }
+
+  /* 0 = kein Zeitfenster */
+  _dayLimit() {
+    const n = Math.round(Number(this._cfg.days));
+    return Number.isFinite(n) && n > 0 ? Math.min(n, 3650) : 0;
   }
 
   _itemCount() {
@@ -1361,7 +1370,8 @@ class TaskBoardBadge extends HTMLElement {
     if (show === "overdue") {
       parts.push(overdue ? h("span", { class: "late", text: this._t("badge_overdue", { n: overdue }) }) : h("span", { text: this._t("badge_no_overdue") }));
     } else if (!open) {
-      parts.push(h("span", { text: this._t("badge_all_done") }));
+      const d = this._dayLimit();
+      parts.push(h("span", { text: d ? this._t("badge_none_range", { n: d }) : this._t("badge_all_done") }));
     } else {
       parts.push(h("span", { text: this._t("badge_open", { n: open }) }));
       if (show !== "open" && overdue) parts.push(h("span", { class: "late", text: this._t("badge_overdue", { n: overdue }) }));
@@ -1406,6 +1416,8 @@ class TaskBoardBadgeEditor extends HTMLElement {
       { name: "list", selector: select([{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: l.name }))], { custom_value: true }) },
       { name: "person", selector: select([{ value: "", label: tr(lang, "opt_person_all") }, { value: "me", label: tr(lang, "opt_person_me") }, ...persons]) },
       { name: "show", selector: select(["both", "open", "overdue"].map((v) => ({ value: v, label: tr(lang, `opt_show_${v}`) }))) },
+      { name: "days", selector: { number: { min: 0, max: 365, step: 1, mode: "box" } } },
+      { name: "show_undated", selector: { boolean: {} } },
       { name: "items", selector: { number: { min: 0, max: 10, step: 1, mode: "box" } } },
       { name: "show_persons", selector: { boolean: {} } },
       { name: "icon", selector: { icon: {} } },

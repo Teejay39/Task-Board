@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- **New:** The mini display has a time window. With `days: 30` (or **Only the next … days** in the editor) it only shows and counts tasks due within the next 30 days, plus everything overdue. `0`, the default, means no limit, as before. With the new option `show_undated` you decide whether tasks without a due date are still shown (default) or hidden. If nothing is due in the window, the display says "Nothing in the next 30 days".
+
 ## 0.9.0
 
 - **New:** Repeating tasks with **any interval**. The repeat list in the form has a new entry **Custom interval …** with a number and a unit (days, weeks, months, years), for example "every 3 days". New presets: **Yearly**.

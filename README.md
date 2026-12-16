@@ -213,6 +213,8 @@ list: Household     # optional, empty = all lists
 | `list` | all lists | Count only one list (id or name) |
 | `person` | everyone | `me` (the person linked to your login) or a person entity such as `person.anna`. Without a linked person, `me` counts everyone |
 | `show` | `both` | `both` (open and overdue), `open` or `overdue` |
+| `days` | `0` | Only show tasks due within the next N days (plus everything overdue), for example `30`. `0` means no limit. The numbers follow the same window, and if nothing is due in it the display says "Nothing in the next 30 days" |
+| `show_undated` | `true` | With `days` set: still show tasks without a due date. Turn off to hide them |
 | `items` | `3` | How many of the next tasks to list below the numbers (0 to 10). `0` shows only the numbers. The list is sorted by due date, tasks without a date come last |
 | `show_persons` | `true` | Show the assigned people (as pictures) next to each task |
 | `icon` | `mdi:clipboard-check-outline` | Any icon |

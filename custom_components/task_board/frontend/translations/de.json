@@ -155,5 +155,8 @@
   "unit_year": "Jahre",
   "rep_from_due": "Fester Rhythmus (ab Fälligkeit)",
   "rep_from_done": "Ab Erledigung zählen",
-  "repeat_after_done": "ab Erledigung"
+  "repeat_after_done": "ab Erledigung",
+  "badge_none_range": "Nichts in den nächsten {n} Tagen ✓",
+  "ed_badge_days": "Nur die nächsten … Tage (0 = alle)",
+  "ed_badge_show_undated": "Aufgaben ohne Datum mitzählen"
 }
