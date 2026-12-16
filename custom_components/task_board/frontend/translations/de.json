@@ -120,5 +120,7 @@
   "opt_detail_list": "Liste",
   "opt_field_list": "Liste",
   "list_ph": "Liste (neue einfach eintippen)",
-  "list_new": "➕ Neue Liste „{name}“ wird angelegt"
+  "list_new": "➕ Neue Liste „{name}“ wird angelegt",
+  "update_notice": "Task Board wurde aktualisiert. Bitte neu laden, damit die neue Version aktiv wird.",
+  "reload": "Neu laden"
 }

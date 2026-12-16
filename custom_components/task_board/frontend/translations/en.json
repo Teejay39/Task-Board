@@ -120,5 +120,7 @@
   "opt_detail_list": "List",
   "opt_field_list": "List",
   "list_ph": "List (type a new name to create one)",
-  "list_new": "➕ New list “{name}” will be created"
+  "list_new": "➕ New list “{name}” will be created",
+  "update_notice": "Task Board was updated. Please reload to use the new version.",
+  "reload": "Reload"
 }

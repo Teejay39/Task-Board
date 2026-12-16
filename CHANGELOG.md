@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- **Fixed:** After an update the browser sometimes kept showing the old card until you pressed `Ctrl+Shift+R`, because the dashboard page itself was cached and still pointed at the old file. The card now notices this: it compares its own version with the one of the integration, and if they differ, a notice with a **Reload** button appears at the top of the card. The button clears the cache and reloads the page, also in the mobile app. (The very first update to this version may still need one hard reload.)
+
 ## 0.7.1
 
 - **Changed:** Categories are now a sub-level of the list. The category field sits below the list field, indented, and suggests only the categories used in the chosen list. It is no longer in the form by default (add `category` to `form_fields` to show it). Existing categories stay and still show on the tasks, and `#Category` in the quick entry still works.

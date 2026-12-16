@@ -1,5 +1,8 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
+/* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
+const CARD_VERSION = "0.7.2";
+
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
    Neue Sprache: Datei kopieren, übersetzen, fertig – siehe CONTRIBUTING.md. */
@@ -237,6 +240,7 @@ const STYLE = `
   .task.done { opacity: 0.65; }
   .task.done .title { text-decoration: line-through; }
   .empty { color: var(--secondary-text-color); padding: 8px 0; }
+  .update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--secondary-background-color); color: var(--primary-text-color); border: 1px solid var(--warning-color, #ff9800); }
   .rot { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--primary-text-color); cursor: pointer; }
   .rot input { width: 18px; height: 18px; accent-color: var(--primary-color); margin: 0; }
   .stats { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
@@ -316,6 +320,7 @@ class TaskBoardCard extends HTMLElement {
     this._langSetting = data.language || "auto";
     this._defaultDays = "default_due_days" in data ? data.default_due_days : 1;
     this._statData = data.stats || null;
+    this._serverVersion = data.version || null;
     this._lists = Array.isArray(data.lists) ? data.lists : [];
     this._fillLists();
     this._updateMe();
@@ -463,6 +468,7 @@ class TaskBoardCard extends HTMLElement {
     this._rowCat = h("div", { class: "row sub" }, this._category, this._catList); // Unterebene der Liste
     this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._rowList, this._listHint, this._rowCat, this._notes);
     this._stats = h("div", { class: "stats", hidden: true });
+    this._updateBar = h("div", { class: "update", hidden: true, role: "alert" });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
     this._filters = h("div", { class: "row filters", hidden: true });
     this._listEl = h("div");
@@ -478,7 +484,7 @@ class TaskBoardCard extends HTMLElement {
       this._extras
     );
     this._head = h("div", { class: "head" }, this._heading, h("div", { class: "head-right" }, this._counter, this._mineBtn));
-    this._card = h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl, this._stats);
+    this._card = h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._updateBar, this._head, form, this._undo, this._filters, this._listEl, this._stats);
     root.append(this._card);
 
     this._personSig = "";
@@ -961,6 +967,29 @@ class TaskBoardCard extends HTMLElement {
     }
     this._listEl.replaceChildren(...children);
     this._renderStats();
+    this._renderUpdateBar();
+  }
+
+  /* Der Browser hat eine ältere Karte geladen als die Integration mitbringt: zum Neuladen auffordern */
+  _renderUpdateBar() {
+    if (!this._updateBar) return;
+    const stale = !!this._serverVersion && this._serverVersion !== CARD_VERSION;
+    this._updateBar.hidden = !stale;
+    if (!stale) return;
+    this._updateBar.replaceChildren(
+      h("span", { text: this._t("update_notice") }),
+      h("button", { type: "button", class: "primary", text: this._t("reload"), onclick: () => this._hardReload() })
+    );
+  }
+
+  /* Zwischenspeicher leeren und neu laden (ersetzt Strg+Shift+R, auch in der App) */
+  async _hardReload() {
+    try {
+      if (window.caches) for (const key of await window.caches.keys()) await window.caches.delete(key);
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+      for (const reg of regs) await reg.unregister();
+    } catch (e) { /* trotzdem neu laden */ }
+    window.location.reload();
   }
 
   /* Auswertung: wer hat im gewählten Zeitraum wie viel erledigt */

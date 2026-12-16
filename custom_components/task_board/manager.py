@@ -38,6 +38,7 @@ from .const import (
     DOMAIN,
     DUE_OFFSETS,
     EVENT_REMINDER,
+    FRONTEND_VERSION,
     SIGNAL_UPDATED,
     STORAGE_VERSION,
 )
@@ -264,6 +265,7 @@ class TaskManager:
             "language": self._opt(CONF_LANGUAGE, DEFAULT_LANGUAGE),
             "default_due_days": DUE_OFFSETS.get(self._opt(CONF_DEFAULT_DUE, DEFAULT_DUE), 1),
             "stats": self.stats(),
+            "version": FRONTEND_VERSION,  # die Karte vergleicht damit, ob der Browser eine veraltete Version geladen hat
         }
 
     # ---------- Statistik ----------

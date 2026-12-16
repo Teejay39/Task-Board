@@ -210,6 +210,12 @@ data:
   category: Household
 ```
 
+## Troubleshooting
+
+**The card looks old after an update.** Restart Home Assistant after updating in HACS. If the browser still shows the old card, a notice
+with a **Reload** button appears at the top of the card. Tap it. If no notice appears, reload the page with `Ctrl+Shift+R`
+(in the mobile app: *Settings → Companion app → Debugging → Reset frontend cache*).
+
 ## License
 
 MIT
