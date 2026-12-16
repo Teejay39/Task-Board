@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- **Fixed:** After an update the card is now reloaded automatically. The card address contains a short fingerprint of the file, so the browser no longer keeps showing the old version and `Ctrl+Shift+R` is no longer needed.
+
 ## 0.5.0
 
 **Home Assistant**
@@ -14,7 +18,6 @@
 **Card**
 - **New:** Checkbox "In turns" in the form (appears once a repeat interval and two people are selected). A 🔄 symbol marks tasks that go in turns.
 - **New:** Optional statistics below the list (`show_stats`, `stats_period`). Both options are in the visual editor, and the new form field can be switched off like the others.
-- **Fixed:** After an update the card is now reloaded automatically. The card address contains a short fingerprint of the file, so the browser no longer keeps showing the old version and `Ctrl+Shift+R` is no longer needed.
 
 ## 0.4.0
 

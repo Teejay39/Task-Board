@@ -29,5 +29,5 @@ EVENT_REMINDER = f"{DOMAIN}_reminder"
 
 PLATFORMS = ["sensor", "todo", "calendar"]
 
-FRONTEND_VERSION = "0.5.0"
+FRONTEND_VERSION = "0.5.1"
 CARD_URL = "/task_board_static/task-board-card.js"
