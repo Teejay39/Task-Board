@@ -1,6 +1,7 @@
 """Task Board – Aufgabenliste mit Fälligkeit, Personen, Wiederholungen und Erinnerungen."""
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
 from pathlib import Path
 
@@ -34,6 +35,10 @@ TITLE = vol.All(cv.string, vol.Length(min=1, max=200))
 NOTES = vol.All(cv.string, vol.Length(max=500))
 CATEGORY = vol.All(cv.string, vol.Length(max=40))
 PRIORITY = vol.In(list(PRIORITIES))
+
+
+def _file_hash(path: Path) -> str:
+    return hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()[:8]
 
 
 def _manager(hass: HomeAssistant) -> TaskManager:
@@ -166,8 +171,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(card_file), False)]
     )
-    # Karte wird automatisch in jedes Dashboard geladen – keine Ressource nötig
-    add_extra_js_url(hass, f"{CARD_URL}?v={FRONTEND_VERSION}")
+    # Karte wird automatisch in jedes Dashboard geladen – keine Ressource nötig.
+    # Der Datei-Hash in der URL sorgt dafür, dass der Browser nach jeder Änderung die neue Datei lädt.
+    digest = await hass.async_add_executor_job(_file_hash, card_file)
+    add_extra_js_url(hass, f"{CARD_URL}?v={FRONTEND_VERSION}-{digest}")
 
     for command in (ws_subscribe, ws_add, ws_update, ws_set_done, ws_delete, ws_restore):
         websocket_api.async_register_command(hass, command)
