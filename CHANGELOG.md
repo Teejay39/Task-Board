@@ -3,6 +3,8 @@
 ## 0.3.1
 
 - **Fixed:** Version 0.3.0 was published with an incomplete set of files. This release contains the complete 0.3.0 changes, so every feature listed under 0.3.0 now works as described.
+- **Changed:** Notifications have a new look. Emoji in the title, a short friendly line, and details such as date with weekday, time, the other people on the task and the repeat interval.
+- **Changed:** On phones with the Companion app, Task Board notifications are grouped, use their own notification channel (Android) and the integration's green accent colour.
 
 ## 0.3.0
 

@@ -2,39 +2,79 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+WEEKDAYS = {
+    "de": ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+    "en": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+}
+MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
 MESSAGES: dict[str, dict[str, str]] = {
     "de": {
-        "reminder_title": "Aufgabe bald fällig",
-        "due_today": "„{title}“ ist heute fällig.",
-        "due_tomorrow": "„{title}“ ist morgen fällig.",
-        "due_on": "„{title}“ ist am {date} fällig.",
-        "overdue_title": "Aufgabe überfällig",
-        "overdue_1": "„{title}“ ist seit gestern überfällig.",
-        "overdue_n": "„{title}“ ist seit {days} Tagen überfällig.",
-        "assigned_title": "Neue Aufgabe",
-        "assigned": "{who} hat dir „{title}“ zugewiesen.",
-        "assigned_anon": "Dir wurde „{title}“ zugewiesen.",
-        "done_title": "Aufgabe erledigt",
-        "done": "{who} hat „{title}“ erledigt.",
-        "done_anon": "„{title}“ wurde erledigt.",
+        # Fälligkeit
+        "today_title": "🔔 Heute fällig: {title}",
+        "today_body": "Heute ist der Tag – pack es an! 💪",
+        "tomorrow_title": "⏰ Morgen fällig: {title}",
+        "tomorrow_body": "Morgen ist es soweit. Du schaffst das! 💪",
+        "soon_title": "📌 Bald fällig: {title}",
+        "soon_body": "Noch etwas Zeit, aber nicht vergessen! 😉",
+        "overdue_title": "⚠️ Überfällig: {title}",
+        "overdue_1_body": "Seit gestern offen. Wie wär’s mit heute? 🙌",
+        "overdue_n_body": "Schon {days} Tage offen. Zeit, das abzuhaken! 🙌",
+        # Zuweisung / Erledigt
+        "assigned_title": "📋 Neue Aufgabe von {who}",
+        "assigned_anon_title": "📋 Neue Aufgabe für dich",
+        "done_title": "✅ Erledigt: {title}",
+        "done_body": "{who} hat’s geschafft! 🎉",
+        "done_anon_body": "Gut gemacht! 🎉",
+        # Zeilen
+        "line_date": "📅 {date}{time}",
+        "line_due": "📅 Fällig: {date}{time}",
+        "line_was": "📅 Fällig war: {date}{time}",
+        "line_time": " · 🕐 {time} Uhr",
+        "line_others": "👥 Zusammen mit {names}",
+        "line_repeat": "🔁 {label}",
+        "and": "und",
+        "r_day": "Täglich",
+        "r_week": "Wöchentlich",
+        "r_week2": "Alle 2 Wochen",
+        "r_month": "Monatlich",
+        "r_custom_day": "Alle {n} Tage",
+        "r_custom_week": "Alle {n} Wochen",
+        "r_custom_month": "Alle {n} Monate",
     },
     "en": {
-        "reminder_title": "Task due soon",
-        "due_today": "“{title}” is due today.",
-        "due_tomorrow": "“{title}” is due tomorrow.",
-        "due_on": "“{title}” is due on {date}.",
-        "overdue_title": "Task overdue",
-        "overdue_1": "“{title}” has been overdue since yesterday.",
-        "overdue_n": "“{title}” has been overdue for {days} days.",
-        "assigned_title": "New task",
-        "assigned": "{who} assigned “{title}” to you.",
-        "assigned_anon": "“{title}” was assigned to you.",
-        "done_title": "Task completed",
-        "done": "{who} completed “{title}”.",
-        "done_anon": "“{title}” was completed.",
+        "today_title": "🔔 Due today: {title}",
+        "today_body": "Today’s the day – go get it! 💪",
+        "tomorrow_title": "⏰ Due tomorrow: {title}",
+        "tomorrow_body": "Tomorrow’s the day. You’ve got this! 💪",
+        "soon_title": "📌 Due soon: {title}",
+        "soon_body": "Plenty of time left, but don’t forget! 😉",
+        "overdue_title": "⚠️ Overdue: {title}",
+        "overdue_1_body": "Open since yesterday. How about today? 🙌",
+        "overdue_n_body": "Open for {days} days now. Time to tick it off! 🙌",
+        "assigned_title": "📋 New task from {who}",
+        "assigned_anon_title": "📋 New task for you",
+        "done_title": "✅ Done: {title}",
+        "done_body": "{who} made it happen! 🎉",
+        "done_anon_body": "Nicely done! 🎉",
+        "line_date": "📅 {date}{time}",
+        "line_due": "📅 Due: {date}{time}",
+        "line_was": "📅 Was due: {date}{time}",
+        "line_time": " · 🕐 {time}",
+        "line_others": "👥 Together with {names}",
+        "line_repeat": "🔁 {label}",
+        "and": "and",
+        "r_day": "Daily",
+        "r_week": "Weekly",
+        "r_week2": "Every 2 weeks",
+        "r_month": "Monthly",
+        "r_custom_day": "Every {n} days",
+        "r_custom_week": "Every {n} weeks",
+        "r_custom_month": "Every {n} months",
     },
 }
 
@@ -46,9 +86,80 @@ def resolve_language(hass: HomeAssistant, setting: str) -> str:
     return "de" if (hass.config.language or "en").lower().startswith("de") else "en"
 
 
-def message(lang: str, key: str, **values) -> str:
+def _t(lang: str, key: str, **values: Any) -> str:
     return MESSAGES.get(lang, MESSAGES["en"])[key].format(**values)
 
 
 def format_date(lang: str, value: date) -> str:
-    return value.strftime("%d.%m.%Y") if lang == "de" else value.strftime("%Y-%m-%d")
+    """Kurz mit Wochentag, z. B. „Mi., 16.12.2026“ bzw. „Wed, Dec 16“."""
+    weekday = WEEKDAYS.get(lang, WEEKDAYS["en"])[value.weekday()]
+    if lang == "de":
+        return f"{weekday}., {value:%d.%m.%Y}"
+    return f"{weekday}, {MONTHS_EN[value.month - 1]} {value.day}"
+
+
+def _names(lang: str, names: list[str]) -> str:
+    if len(names) <= 1:
+        return "".join(names)
+    return f"{', '.join(names[:-1])} {_t(lang, 'and')} {names[-1]}"
+
+
+def _repeat_label(lang: str, repeat: dict[str, Any]) -> str:
+    key = f"{repeat['unit']}:{repeat['every']}"
+    preset = {"day:1": "r_day", "week:1": "r_week", "week:2": "r_week2", "month:1": "r_month"}.get(key)
+    if preset:
+        return _t(lang, preset)
+    return _t(lang, f"r_custom_{repeat['unit']}", n=repeat["every"])
+
+
+def build_notification(
+    lang: str,
+    kind: str,
+    task: dict[str, Any],
+    *,
+    today: date | None = None,
+    who: str | None = None,
+    others: list[str] | None = None,
+    days: int = 0,
+) -> tuple[str, str]:
+    """Titel und Text einer Benachrichtigung. kind: due | overdue | assigned | done."""
+    title = task["title"]
+    due_date = None
+    time_part = ""
+    if task.get("due"):
+        try:
+            due_date = date.fromisoformat(task["due"][:10])
+        except ValueError:
+            due_date = None
+        if len(task["due"]) > 10:
+            time_part = _t(lang, "line_time", time=task["due"][11:16])
+    date_text = format_date(lang, due_date) if due_date else None
+
+    lines: list[str] = []
+    if kind == "due" and due_date and today:
+        delta = (due_date - today).days
+        key = "today" if delta == 0 else "tomorrow" if delta == 1 else "soon"
+        heading = _t(lang, f"{key}_title", title=title)
+        lines.append(_t(lang, f"{key}_body"))
+        lines.append(_t(lang, "line_date", date=date_text, time=time_part))
+    elif kind == "overdue":
+        heading = _t(lang, "overdue_title", title=title)
+        lines.append(_t(lang, "overdue_1_body" if days == 1 else "overdue_n_body", days=days))
+        if date_text:
+            lines.append(_t(lang, "line_was", date=date_text, time=time_part))
+    elif kind == "assigned":
+        heading = (
+            _t(lang, "assigned_title", who=who) if who else _t(lang, "assigned_anon_title")
+        )
+        lines.append(title)
+        if date_text:
+            lines.append(_t(lang, "line_due", date=date_text, time=time_part))
+    else:  # done
+        heading = _t(lang, "done_title", title=title)
+        lines.append(_t(lang, "done_body", who=who) if who else _t(lang, "done_anon_body"))
+
+    if others and kind != "done":
+        lines.append(_t(lang, "line_others", names=_names(lang, others)))
+    if task.get("repeat") and kind != "done":
+        lines.append(_t(lang, "line_repeat", label=_repeat_label(lang, task["repeat"])))
+    return heading, "\n".join(lines)

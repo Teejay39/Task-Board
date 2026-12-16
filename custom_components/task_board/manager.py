@@ -37,7 +37,7 @@ from .const import (
     SIGNAL_UPDATED,
     STORAGE_VERSION,
 )
-from .i18n import format_date, message, resolve_language
+from .i18n import build_notification, resolve_language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -276,17 +276,32 @@ class TaskManager:
         return nxt.isoformat() + time_part
 
     # ---------- Benachrichtigungen ----------
-    async def _async_notify(self, person_ids, title: str, text: str, task_id: str) -> None:
+    async def _async_notify(self, person_ids, task: dict[str, Any], kind: str, **ctx: Any) -> None:
+        """Pro Empfänger eine Nachricht bauen (z. B. „Zusammen mit …“) und verschicken."""
         targets: dict[str, str] = self._opt(CONF_NOTIFY, {})
+        lang = self.language
         for person_id in person_ids:
             service = (targets.get(person_id) or "").removeprefix("notify.")
             if not service:
                 continue
+            others = [self.person_name(p) or p for p in task["assignees"] if p != person_id]
+            title, text = build_notification(lang, kind, task, others=others, **ctx)
+            data: dict[str, Any] = {"tag": f"{DOMAIN}_{task['id']}"}
+            if service.startswith("mobile_app_"):
+                data.update(
+                    {
+                        "group": DOMAIN,  # Android: Meldungen bündeln
+                        "channel": "Task Board",
+                        "color": "#0E8F6B",
+                        "notification_icon": "mdi:clipboard-check-outline",
+                        "push": {"thread-id": DOMAIN},  # iOS: Meldungen bündeln
+                    }
+                )
             try:
                 await self.hass.services.async_call(
                     "notify",
                     service,
-                    {"title": title, "message": text, "data": {"tag": f"{DOMAIN}_{task_id}"}},
+                    {"title": title, "message": text, "data": data},
                     blocking=True,
                 )
             except Exception:  # noqa: BLE001
@@ -298,42 +313,23 @@ class TaskManager:
         recipients = [p for p in persons if p != actor]
         if not recipients:
             return
-        lang, who = self.language, self.person_name(actor)
-        text = (
-            message(lang, "assigned", who=who, title=task["title"])
-            if who
-            else message(lang, "assigned_anon", title=task["title"])
-        )
         self.hass.async_create_task(
-            self._async_notify(recipients, message(lang, "assigned_title"), text, task["id"])
+            self._async_notify(recipients, task, "assigned", who=self.person_name(actor))
         )
 
     def _notify_done(self, task, actor) -> None:
         creator = task.get("created_by")
         if not self._opt(CONF_NOTIFY_DONE, True) or not creator or creator == actor:
             return
-        lang, who = self.language, self.person_name(actor)
-        text = (
-            message(lang, "done", who=who, title=task["title"])
-            if who
-            else message(lang, "done_anon", title=task["title"])
-        )
         self.hass.async_create_task(
-            self._async_notify([creator], message(lang, "done_title"), text, task["id"])
+            self._async_notify([creator], task, "done", who=self.person_name(actor))
         )
 
     async def _async_remind(self, task, due_date, today, kind: str) -> None:
-        lang = self.language
         if kind == "overdue":
-            days = (today - due_date).days
-            title = message(lang, "overdue_title")
-            text = message(lang, "overdue_1" if days == 1 else "overdue_n", title=task["title"], days=days)
+            await self._async_notify(task["assignees"], task, "overdue", days=(today - due_date).days)
         else:
-            delta = (due_date - today).days
-            title = message(lang, "reminder_title")
-            key = "due_today" if delta == 0 else "due_tomorrow" if delta == 1 else "due_on"
-            text = message(lang, key, title=task["title"], date=format_date(lang, due_date))
-        await self._async_notify(task["assignees"], title, text, task["id"])
+            await self._async_notify(task["assignees"], task, "due", today=today)
         self.hass.bus.async_fire(
             EVENT_REMINDER,
             {

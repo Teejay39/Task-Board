@@ -97,10 +97,10 @@ data:
   repeat_every: 1
 ```
 
-## Logo
-
-The icon and logo are shipped inside the integration (`brand/` folder). Home Assistant shows them from version 2026.3 on.
-
 ## License
 
 MIT
+
+---
+
+*This integration was built with the help of [Claude](https://claude.ai) by Anthropic.*
