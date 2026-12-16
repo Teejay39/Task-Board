@@ -18,7 +18,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CARD_URL, DOMAIN, FRONTEND_VERSION, PLATFORMS, SIGNAL_UPDATED
-from .manager import REPEAT_UNITS, TaskManager
+from .manager import PRIORITIES, REPEAT_UNITS, TaskManager
 
 DUE = vol.Any(None, cv.string)
 REPEAT = vol.Any(
@@ -31,6 +31,9 @@ REPEAT = vol.Any(
     ),
 )
 TITLE = vol.All(cv.string, vol.Length(min=1, max=200))
+NOTES = vol.All(cv.string, vol.Length(max=500))
+CATEGORY = vol.All(cv.string, vol.Length(max=40))
+PRIORITY = vol.In(list(PRIORITIES))
 
 
 def _manager(hass: HomeAssistant) -> TaskManager:
@@ -73,12 +76,22 @@ def ws_subscribe(hass, connection, msg):
         vol.Optional("due"): DUE,
         vol.Optional("assignees", default=[]): [cv.entity_id],
         vol.Optional("repeat"): REPEAT,
+        vol.Optional("notes", default=""): NOTES,
+        vol.Optional("priority", default="normal"): PRIORITY,
+        vol.Optional("category", default=""): CATEGORY,
     }
 )
 @callback
 def ws_add(hass, connection, msg):
     task = _manager(hass).add(
-        msg["title"], msg.get("due"), msg["assignees"], msg.get("repeat"), _actor(hass, connection)
+        msg["title"],
+        msg.get("due"),
+        msg["assignees"],
+        msg.get("repeat"),
+        _actor(hass, connection),
+        msg["notes"],
+        msg["priority"],
+        msg["category"],
     )
     connection.send_result(msg["id"], {"id": task["id"]})
 
@@ -91,11 +104,15 @@ def ws_add(hass, connection, msg):
         vol.Optional("due"): DUE,
         vol.Optional("assignees"): [cv.entity_id],
         vol.Optional("repeat"): REPEAT,
+        vol.Optional("notes"): NOTES,
+        vol.Optional("priority"): PRIORITY,
+        vol.Optional("category"): CATEGORY,
     }
 )
 @callback
 def ws_update(hass, connection, msg):
-    fields = {k: msg[k] for k in ("title", "due", "assignees", "repeat") if k in msg}
+    keys = ("title", "due", "assignees", "repeat", "notes", "priority", "category")
+    fields = {k: msg[k] for k in keys if k in msg}
     if _manager(hass).update(msg["task_id"], actor=_actor(hass, connection), **fields):
         connection.send_result(msg["id"])
     else:
@@ -157,8 +174,28 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         if call.data.get("repeat_unit"):
             repeat = {"unit": call.data["repeat_unit"], "every": int(call.data.get("repeat_every", 1))}
         _manager(hass).add(
-            call.data["title"], call.data.get("due"), call.data.get("assignees", []), repeat
+            call.data["title"],
+            call.data.get("due"),
+            call.data.get("assignees", []),
+            repeat,
+            None,
+            call.data.get("notes", ""),
+            call.data.get("priority", "normal"),
+            call.data.get("category", ""),
         )
+
+    async def handle_complete_task(call: ServiceCall) -> None:
+        mgr = _manager(hass)
+        task_id = call.data.get("task_id")
+        title = (call.data.get("title") or "").strip().casefold()
+        if not task_id and not title:
+            raise ServiceValidationError("Bitte task_id oder title angeben.")
+        if not task_id:
+            task_id = next(
+                (t["id"] for t in mgr.open_tasks() if t["title"].strip().casefold() == title), None
+            )
+        if not task_id or not mgr.set_done(task_id, True):
+            raise ServiceValidationError("Aufgabe nicht gefunden.")
 
     hass.services.async_register(
         DOMAIN,
@@ -171,8 +208,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 vol.Optional("assignees", default=[]): cv.entity_ids,
                 vol.Optional("repeat_unit"): vol.In(list(REPEAT_UNITS)),
                 vol.Optional("repeat_every", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
+                vol.Optional("notes", default=""): NOTES,
+                vol.Optional("priority", default="normal"): PRIORITY,
+                vol.Optional("category", default=""): CATEGORY,
             }
         ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "complete_task",
+        handle_complete_task,
+        schema=vol.Schema({vol.Optional("task_id"): cv.string, vol.Optional("title"): cv.string}),
     )
     return True
 
@@ -183,6 +229,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN] = mgr
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Knöpfe in Benachrichtigungen der Companion-App (Erledigt / Morgen erinnern)
+    entry.async_on_unload(
+        hass.bus.async_listen("mobile_app_notification_action", mgr.handle_action_event)
+    )
 
     # Optionen geändert (Personen, Sprache, …): sauber neu laden
     entry.async_on_unload(entry.add_update_listener(_async_reload))

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+**Card**
+- **New:** Collapsible form. By default only the title field is shown, a small arrow opens date, time, repeat, people, priority, category and notes.
+- **New:** The list is grouped (Overdue, Today, Tomorrow, This week, Later, No date). Alternatively group by person or category, or don't group at all.
+- **New:** Quick entry: type `Laundry tomorrow 18:00 @Julia #Household !` and the date, time, person, category and priority are recognised (English and German).
+- **New:** Notes, priority (low, normal, high) and category for every task.
+- **New:** Filter by person, optional counter of open tasks.
+- **New:** Everything is customisable per card: show people as picture and name, picture only or name only (separately for the list and the form), compact spacing, which details each task shows, which fields the form has, show or hide completed tasks and more.
+- **New:** The visual card editor has all of these options in three sections (General, Appearance, Input form).
+
+**Notifications**
+- **New:** Buttons "Done" and "Remind tomorrow" directly in the notification (Android Companion app).
+- **New:** When a task is completed, its old notifications disappear from the phone.
+- **New:** High priority tasks are delivered immediately. Notifications also show category, priority and notes.
+
+**Integration**
+- **New:** Service `task_board.complete_task` (by `task_id` or `title`). `task_board.add_task` accepts `notes`, `priority` and `category`.
+- **New:** The person who completed a task is stored with the task (groundwork for statistics).
+
 ## 0.3.1
 
 - **Fixed:** Version 0.3.0 was published with an incomplete set of files. This release contains the complete 0.3.0 changes, so every feature listed under 0.3.0 now works as described.

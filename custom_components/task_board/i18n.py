@@ -30,6 +30,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "done_title": "✅ Erledigt: {title}",
         "done_body": "{who} hat’s geschafft! 🎉",
         "done_anon_body": "Gut gemacht! 🎉",
+        "snooze_title": "🔔 Erinnerung: {title}",
+        "snooze_body": "Du wolltest erinnert werden. Los geht’s! 💪",
+        "act_done": "✅ Erledigt",
+        "act_snooze": "⏰ Morgen erinnern",
+        "line_priority": "❗ Hohe Priorität",
+        "line_category": "🏷️ {category}",
+        "line_notes": "📝 {notes}",
         # Zeilen
         "line_date": "📅 {date}{time}",
         "line_due": "📅 Fällig: {date}{time}",
@@ -61,6 +68,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "done_title": "✅ Done: {title}",
         "done_body": "{who} made it happen! 🎉",
         "done_anon_body": "Nicely done! 🎉",
+        "snooze_title": "🔔 Reminder: {title}",
+        "snooze_body": "You asked to be reminded. Let’s go! 💪",
+        "act_done": "✅ Done",
+        "act_snooze": "⏰ Remind tomorrow",
+        "line_priority": "❗ High priority",
+        "line_category": "🏷️ {category}",
+        "line_notes": "📝 {notes}",
         "line_date": "📅 {date}{time}",
         "line_due": "📅 Due: {date}{time}",
         "line_was": "📅 Was due: {date}{time}",
@@ -88,6 +102,11 @@ def resolve_language(hass: HomeAssistant, setting: str) -> str:
 
 def _t(lang: str, key: str, **values: Any) -> str:
     return MESSAGES.get(lang, MESSAGES["en"])[key].format(**values)
+
+
+def action_labels(lang: str) -> tuple[str, str]:
+    """Beschriftung der Knöpfe in der Benachrichtigung: (Erledigt, Morgen erinnern)."""
+    return _t(lang, "act_done"), _t(lang, "act_snooze")
 
 
 def format_date(lang: str, value: date) -> str:
@@ -122,7 +141,7 @@ def build_notification(
     others: list[str] | None = None,
     days: int = 0,
 ) -> tuple[str, str]:
-    """Titel und Text einer Benachrichtigung. kind: due | overdue | assigned | done."""
+    """Titel und Text einer Benachrichtigung. kind: due | overdue | assigned | snooze | done."""
     title = task["title"]
     due_date = None
     time_part = ""
@@ -147,6 +166,11 @@ def build_notification(
         lines.append(_t(lang, "overdue_1_body" if days == 1 else "overdue_n_body", days=days))
         if date_text:
             lines.append(_t(lang, "line_was", date=date_text, time=time_part))
+    elif kind == "snooze":
+        heading = _t(lang, "snooze_title", title=title)
+        lines.append(_t(lang, "snooze_body"))
+        if date_text:
+            lines.append(_t(lang, "line_due", date=date_text, time=time_part))
     elif kind == "assigned":
         heading = (
             _t(lang, "assigned_title", who=who) if who else _t(lang, "assigned_anon_title")
@@ -162,4 +186,12 @@ def build_notification(
         lines.append(_t(lang, "line_others", names=_names(lang, others)))
     if task.get("repeat") and kind != "done":
         lines.append(_t(lang, "line_repeat", label=_repeat_label(lang, task["repeat"])))
+    if kind != "done":
+        if task.get("category"):
+            lines.append(_t(lang, "line_category", category=task["category"]))
+        if task.get("priority") == "high":
+            lines.append(_t(lang, "line_priority"))
+        if task.get("notes"):
+            notes = task["notes"].strip().replace("\n", " ")
+            lines.append(_t(lang, "line_notes", notes=notes if len(notes) <= 120 else notes[:117] + "…"))
     return heading, "\n".join(lines)

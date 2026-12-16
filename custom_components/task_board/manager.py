@@ -37,11 +37,13 @@ from .const import (
     SIGNAL_UPDATED,
     STORAGE_VERSION,
 )
-from .i18n import build_notification, resolve_language
+from .i18n import action_labels, build_notification, resolve_language
 
 _LOGGER = logging.getLogger(__name__)
 
 REPEAT_UNITS = {"day": "days", "week": "weeks", "month": "months"}
+PRIORITIES = ("low", "normal", "high")
+ACTION_KINDS = ("due", "overdue", "assigned", "snooze")  # Benachrichtigungen mit Knöpfen
 
 TASK_DEFAULTS: dict[str, Any] = {
     "title": "",
@@ -56,6 +58,11 @@ TASK_DEFAULTS: dict[str, Any] = {
     "last_overdue": None,  # Datum der letzten Überfällig-Meldung
     "repeat": None,  # {"unit": "day|week|month", "every": n}
     "next_id": None,  # Folgeaufgabe, die beim Erledigen erzeugt wurde
+    "notes": "",
+    "priority": "normal",  # low | normal | high
+    "category": "",
+    "done_by": None,  # person.*, die die Aufgabe erledigt hat
+    "snooze_until": None,  # ISO-Zeit einer verschobenen Erinnerung
 }
 
 
@@ -79,6 +86,10 @@ def _normalize(raw: dict[str, Any]) -> dict[str, Any]:
     task["title"] = str(task["title"])[:200]
     task["assignees"] = [str(a) for a in task["assignees"] if isinstance(a, str)]
     task["repeat"] = _clean_repeat(task["repeat"])
+    task["notes"] = str(task["notes"] or "")[:500]
+    task["category"] = str(task["category"] or "").strip()[:40]
+    if task["priority"] not in PRIORITIES:
+        task["priority"] = "normal"
     task["created"] = task["created"] or dt_util.now().isoformat()
     return task
 
@@ -175,7 +186,9 @@ class TaskManager:
         ]
 
     # ---------- CRUD ----------
-    def _create(self, title, due, assignees, repeat, created_by) -> dict[str, Any]:
+    def _create(
+        self, title, due, assignees, repeat, created_by, notes="", priority="normal", category=""
+    ) -> dict[str, Any]:
         task = _normalize(
             {
                 "title": title.strip(),
@@ -183,14 +196,19 @@ class TaskManager:
                 "assignees": list(assignees or []),
                 "repeat": repeat,
                 "created_by": created_by,
+                "notes": notes,
+                "priority": priority,
+                "category": category,
             }
         )
         self.tasks[task["id"]] = task
         return task
 
     @callback
-    def add(self, title, due=None, assignees=None, repeat=None, actor=None) -> dict[str, Any]:
-        task = self._create(title, due, assignees, repeat, actor)
+    def add(
+        self, title, due=None, assignees=None, repeat=None, actor=None, notes="", priority="normal", category=""
+    ) -> dict[str, Any]:
+        task = self._create(title, due, assignees, repeat, actor, notes, priority, category)
         self._changed()
         self._notify_assigned(task, task["assignees"], actor)
         return task
@@ -201,19 +219,25 @@ class TaskManager:
         if task is None:
             return False
         before = set(task["assignees"])
-        for key in ("title", "due", "assignees", "repeat"):
+        for key in ("title", "due", "assignees", "repeat", "notes", "priority", "category"):
             if key not in fields:
                 continue
             value = fields[key]
             if key == "title":
                 value = value.strip()
-            if key == "repeat":
+            elif key == "repeat":
                 value = _clean_repeat(value)
+            elif key == "notes":
+                value = str(value or "")[:500]
+            elif key == "category":
+                value = str(value or "").strip()[:40]
+            elif key == "priority" and value not in PRIORITIES:
+                continue
             if value != task[key]:
                 task[key] = value
                 if key in ("due", "assignees"):  # Erinnerungen neu planen
                     task["notified"] = task["notified_due"] = False
-                    task["last_overdue"] = None
+                    task["last_overdue"] = task["snooze_until"] = None
         added = [p for p in task["assignees"] if p not in before]
         self._changed()
         if added:
@@ -230,14 +254,24 @@ class TaskManager:
         task["done"] = done
         if done:
             task["done_at"] = dt_util.now().isoformat()
+            task["done_by"] = actor
+            task["snooze_until"] = None
             if task["repeat"] and not task["next_id"]:
                 follow_up = self._create(
-                    task["title"], self._next_due(task), task["assignees"], task["repeat"], task["created_by"]
+                    task["title"],
+                    self._next_due(task),
+                    task["assignees"],
+                    task["repeat"],
+                    task["created_by"],
+                    task["notes"],
+                    task["priority"],
+                    task["category"],
                 )
                 task["next_id"] = follow_up["id"]
             self._notify_done(task, actor)
+            self.hass.async_create_task(self._async_clear(task))  # alte Meldungen vom Handy entfernen
         else:
-            task["done_at"] = None
+            task["done_at"] = task["done_by"] = None
             follow_up = self.tasks.get(task["next_id"] or "")
             if follow_up and not follow_up["done"]:
                 del self.tasks[follow_up["id"]]
@@ -297,6 +331,14 @@ class TaskManager:
                         "push": {"thread-id": DOMAIN},  # iOS: Meldungen bündeln
                     }
                 )
+                if task["priority"] == "high":  # sofort zustellen
+                    data.update({"ttl": 0, "priority": "high"})
+                if kind in ACTION_KINDS:
+                    done_label, snooze_label = action_labels(lang)
+                    data["actions"] = [
+                        {"action": f"TB_DONE:{task['id']}:{person_id}", "title": done_label},
+                        {"action": f"TB_SNOOZE:{task['id']}:{person_id}", "title": snooze_label},
+                    ]
             try:
                 await self.hass.services.async_call(
                     "notify",
@@ -325,9 +367,11 @@ class TaskManager:
             self._async_notify([creator], task, "done", who=self.person_name(actor))
         )
 
-    async def _async_remind(self, task, due_date, today, kind: str) -> None:
+    async def _async_remind(self, task, due_date, today, kind: str) -> None:  # due_date darf None sein (snooze)
         if kind == "overdue":
             await self._async_notify(task["assignees"], task, "overdue", days=(today - due_date).days)
+        elif kind == "snooze":
+            await self._async_notify(task["assignees"], task, "snooze")
         else:
             await self._async_notify(task["assignees"], task, "due", today=today)
         self.hass.bus.async_fire(
@@ -340,6 +384,54 @@ class TaskManager:
                 "kind": kind,
             },
         )
+
+    async def _async_clear(self, task: dict[str, Any]) -> None:
+        """Erledigt: Meldungen zu dieser Aufgabe auf den Handys entfernen."""
+        targets: dict[str, str] = self._opt(CONF_NOTIFY, {})
+        for person_id in task["assignees"]:
+            service = (targets.get(person_id) or "").removeprefix("notify.")
+            if not service.startswith("mobile_app_"):
+                continue
+            try:
+                await self.hass.services.async_call(
+                    "notify",
+                    service,
+                    {"message": "clear_notification", "data": {"tag": f"{DOMAIN}_{task['id']}"}},
+                    blocking=True,
+                )
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Meldung konnte nicht entfernt werden (%s)", service, exc_info=True)
+
+    # ---------- Knöpfe in der Benachrichtigung ----------
+    @callback
+    def snooze(self, task_id: str) -> bool:
+        """Erinnerung auf morgen zur eingestellten Uhrzeit verschieben."""
+        task = self.tasks.get(task_id)
+        if task is None or task["done"]:
+            return False
+        now = dt_util.now()
+        tomorrow = now.date() + timedelta(days=1)
+        target = datetime.combine(tomorrow, self.reminder_time, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+        task["snooze_until"] = target.isoformat()
+        task["notified"] = task["notified_due"] = True  # heute nichts mehr
+        task["last_overdue"] = tomorrow.isoformat()  # und morgen nicht doppelt
+        self._changed()
+        return True
+
+    @callback
+    def handle_action_event(self, event) -> None:
+        """Companion-App: Knopf „Erledigt“ oder „Morgen erinnern“ in einer Meldung."""
+        action = str(event.data.get("action", ""))
+        if not action.startswith("TB_"):
+            return
+        parts = action.split(":", 2)
+        if len(parts) != 3:
+            return
+        kind, task_id, person_id = parts
+        if kind == "TB_DONE":
+            self.set_done(task_id, True, person_id)
+        elif kind == "TB_SNOOZE":
+            self.snooze(task_id)
 
     # ---------- Hintergrundarbeit (alle 15 Minuten) ----------
     async def async_maintenance(self, _now: datetime | None = None) -> None:
@@ -357,6 +449,20 @@ class TaskManager:
             if task["done"] and done_at and done_at <= cutoff:
                 del self.tasks[task_id]
                 changed = True
+
+        # 1b) Verschobene Erinnerungen („Morgen erinnern“)
+        for task in list(self.tasks.values()):
+            until = dt_util.parse_datetime(task["snooze_until"]) if task.get("snooze_until") else None
+            if until is None:
+                continue
+            if task["done"]:
+                task["snooze_until"] = None
+                changed = True
+            elif until <= now:
+                task["snooze_until"] = None
+                changed = True
+                if task["assignees"]:
+                    await self._async_remind(task, self._due_date(task), today, "snooze")
 
         # 2) Erinnerungen
         for task in list(self.tasks.values()):

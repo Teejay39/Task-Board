@@ -57,6 +57,13 @@
         "week": "week(s)",
         "month": "month(s)"
       }
+    },
+    "priority": {
+      "options": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High"
+      }
     }
   },
   "entity": {
@@ -96,6 +103,32 @@
         "repeat_every": {
           "name": "Every …",
           "description": "Interval, e.g. 2 for “every 2 weeks”."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Additional notes for the task."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "How important is the task?"
+        },
+        "category": {
+          "name": "Category",
+          "description": "e.g. Household or Garden."
+        }
+      }
+    },
+    "complete_task": {
+      "name": "Complete task",
+      "description": "Marks an open task as done.",
+      "fields": {
+        "task_id": {
+          "name": "Task ID",
+          "description": "ID of the task."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Title of the task if no ID is given."
         }
       }
     }

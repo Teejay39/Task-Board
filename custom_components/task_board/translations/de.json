@@ -57,6 +57,13 @@
         "week": "Woche(n)",
         "month": "Monat(e)"
       }
+    },
+    "priority": {
+      "options": {
+        "low": "Niedrig",
+        "normal": "Normal",
+        "high": "Hoch"
+      }
     }
   },
   "entity": {
@@ -96,6 +103,32 @@
         "repeat_every": {
           "name": "Alle …",
           "description": "Abstand der Wiederholung, z. B. 2 bei „alle 2 Wochen“."
+        },
+        "notes": {
+          "name": "Notiz",
+          "description": "Zusätzliche Notiz zur Aufgabe."
+        },
+        "priority": {
+          "name": "Priorität",
+          "description": "Wie wichtig ist die Aufgabe?"
+        },
+        "category": {
+          "name": "Kategorie",
+          "description": "z. B. Haushalt oder Garten."
+        }
+      }
+    },
+    "complete_task": {
+      "name": "Aufgabe erledigen",
+      "description": "Markiert eine offene Aufgabe als erledigt.",
+      "fields": {
+        "task_id": {
+          "name": "Aufgaben-ID",
+          "description": "ID der Aufgabe."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Titel der Aufgabe, falls keine ID angegeben ist."
         }
       }
     }
