@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4
+
+- **Fixed:** Hassfest warnings: the dark icon files were identical to the normal icon (Home Assistant uses the normal icon when the dark one is missing), so they were removed from `brand/`. The integration now declares that it is set up from the UI only (`CONFIG_SCHEMA`). Nothing changes for you; this is needed to get listed in the HACS default list.
+
 ## 0.8.3
 
 - **Changed:** The mini display is easier to find in the card picker: it now has its own name in your browser language ("Task Board Mini-Anzeige" / "Task Board mini display"), a description with search words (mini, overview, info) and a live preview in the list.

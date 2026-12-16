@@ -175,6 +175,9 @@ def ws_restore(hass, connection, msg):
 
 
 # ---------------------------- Einrichtung ----------------------------
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Karte ausliefern, WebSocket-Befehle und Dienst registrieren (einmalig)."""
     card_file = Path(__file__).parent / "frontend" / "task-board-card.js"
