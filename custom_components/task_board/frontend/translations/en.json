@@ -122,5 +122,21 @@
   "list_ph": "List (type a new name to create one)",
   "list_new": "➕ New list “{name}” will be created",
   "update_notice": "Task Board was updated. Please reload to use the new version.",
-  "reload": "Reload"
+  "reload": "Reload",
+  "badge_open": "{n} open",
+  "badge_overdue": "{n} overdue",
+  "badge_all_done": "All done ✓",
+  "badge_no_overdue": "Nothing overdue ✓",
+  "badge_mine": "My tasks",
+  "ed_badge_title": "Label (empty = default)",
+  "ed_badge_list": "List (empty = all lists)",
+  "ed_badge_person": "Tasks of",
+  "ed_badge_show": "Show",
+  "ed_badge_icon": "Icon",
+  "ed_badge_tap_action": "Tap action (optional)",
+  "opt_person_all": "Everyone",
+  "opt_person_me": "Me (logged-in person)",
+  "opt_show_both": "Open and overdue",
+  "opt_show_open": "Open only",
+  "opt_show_overdue": "Overdue only"
 }

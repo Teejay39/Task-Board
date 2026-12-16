@@ -29,7 +29,8 @@ The card and the notifications are available in **English and German**, and more
 - **Reminders** for the assigned people, **1 day before** the due date (configurable), optionally also on the due date
   and daily while a task is overdue
 - Notification when a task is **assigned to you**, and when someone else **completes a task you created**
-- **Buttons in the notification:** Done and Remind tomorrow (Android)
+- **Buttons in reminders:** Done and Remind tomorrow (Android); the "assigned to you" message has no buttons
+- **Mini display:** a second, tiny read-only card that shows how many tasks are open or overdue
 - **Only mine** toggle and filter by person
 - **Undo** after deleting a task
 - **Sensors** for open and overdue tasks, in total and per person
@@ -176,9 +177,36 @@ The entity IDs depend on your language (for example `todo.task_board_tasks` in E
 
 ## Notification buttons
 
-Reminders, new tasks and overdue messages sent to a phone with the Companion app carry two buttons:
+Reminders and overdue messages sent to a phone with the Companion app carry two buttons:
 **Done** completes the task, **Remind tomorrow** repeats the reminder tomorrow at the reminder time.
 The buttons are shown by the Android Companion app. Other notification services (for example Telegram) get the text only.
+
+The messages "a task was assigned to you" and "it's your turn" are information only and have no buttons.
+
+## Mini display
+
+`custom:task-board-badge` is a second, tiny card. It only shows numbers (for example **3 open, 1 overdue**) and has nothing
+to set or tick, so it fits next to other tiles or in a header. Add it with **Add card → Task Board (mini)** and set it up in the editor.
+
+<p align="center"><img src="docs/images/badge.png" alt="Four mini displays: all tasks, my tasks, one list, another list" width="380"></p>
+
+```yaml
+type: custom:task-board-badge
+person: me          # only the tasks of the logged-in person
+list: Household     # optional, empty = all lists
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `title` | "Tasks" (or "My tasks" with `person: me`) | Small label above the numbers. `""` hides it |
+| `list` | all lists | Count only one list (id or name) |
+| `person` | everyone | `me` (the person linked to your login) or a person entity such as `person.anna`. Without a linked person, `me` counts everyone |
+| `show` | `both` | `both` (open and overdue), `open` or `overdue` |
+| `icon` | `mdi:clipboard-check-outline` | Any icon |
+| `tap_action` | none | Optional, for example `action: navigate` to the page with the big card. Without it the display cannot be tapped |
+| `language` | `auto` | Language of the texts |
+
+The icon turns red when something is overdue. The display updates by itself.
 
 ## Sensors
 

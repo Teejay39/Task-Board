@@ -50,7 +50,7 @@ REPEAT_UNITS = {"day": "days", "week": "weeks", "month": "months"}
 PRIORITIES = ("low", "normal", "high")
 HISTORY_DAYS = 365  # so lange werden erledigte Aufgaben für die Auswertung gezählt
 HISTORY_MAX = 5000
-ACTION_KINDS = ("due", "overdue", "assigned", "snooze", "turn")  # Benachrichtigungen mit Knöpfen
+ACTION_KINDS = ("due", "overdue", "snooze")  # Erinnerungen haben Knöpfe; „neu zugewiesen“ und „du bist dran“ nicht
 
 TASK_DEFAULTS: dict[str, Any] = {
     "title": "",

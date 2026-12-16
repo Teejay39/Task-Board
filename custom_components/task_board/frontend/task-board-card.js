@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.7.2";
+const CARD_VERSION = "0.8.0";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -1130,12 +1130,217 @@ class TaskBoardCardEditor extends HTMLElement {
   }
 }
 
+/* ===================== Mini-Anzeige (Badge) =====================
+   Winzige, rein anzeigende Karte: "3 offen · 1 überfällig". Optional mit Tippen-Aktion (z. B. die große Karte öffnen). */
+const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", language: "auto" };
+
+const BADGE_STYLE = `
+  [hidden] { display: none !important; }
+  ha-card { display: flex; align-items: center; padding: 0 14px; min-height: 52px; box-sizing: border-box; }
+  .badge { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; font: inherit; color: var(--primary-text-color);
+    background: none; border: none; padding: 0; margin: 0; text-align: left; }
+  button.badge { cursor: pointer; border-radius: 8px; }
+  button.badge:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .ico { width: 34px; height: 34px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--secondary-background-color); color: var(--primary-color); --mdc-icon-size: 20px; }
+  .ico.late { background: var(--error-color, #db4437); color: #fff; }
+  .txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .label { font-size: 0.75rem; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .main { display: flex; flex-wrap: wrap; gap: 0 10px; font-weight: 500; }
+  .late { color: var(--error-color, #db4437); }
+`;
+
+class TaskBoardBadge extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._cfg = { ...BADGE_DEFAULTS };
+    this._tasks = [];
+    this._lists = [];
+    this._langSetting = "auto";
+  }
+
+  static getStubConfig() { return {}; }
+  static getConfigElement() { return document.createElement("task-board-badge-editor"); }
+
+  setConfig(config) {
+    this._cfg = { ...BADGE_DEFAULTS, ...config };
+    this._build();
+  }
+
+  getCardSize() { return 1; }
+  getGridOptions() { return { columns: 6, rows: 1, min_columns: 3, min_rows: 1 }; }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._ensureSubscribed();
+    this._ensureTexts();
+    this._render();
+  }
+
+  connectedCallback() { this._ensureSubscribed(); }
+  disconnectedCallback() { if (this._unsub) { this._unsub(); this._unsub = null; } }
+
+  async _ensureSubscribed() {
+    if (this._unsub || this._subscribing || !this._hass || !this.isConnected) return;
+    this._subscribing = true;
+    try {
+      this._unsub = await this._hass.connection.subscribeMessage((data) => {
+        this._tasks = data.tasks || [];
+        this._lists = Array.isArray(data.lists) ? data.lists : [];
+        this._langSetting = data.language || "auto";
+        this._render();
+      }, { type: "task_board/subscribe" });
+    } catch (e) {
+      console.error("Task Board: subscribe failed", e);
+    } finally {
+      this._subscribing = false;
+    }
+  }
+
+  _lang() { return pickLang(this._cfg.language && this._cfg.language !== "auto" ? this._cfg.language : this._langSetting, this._hass); }
+  _t(key, params) { return tr(this._lang(), key, params); }
+  _ensureTexts() {
+    const lang = this._lang();
+    if (this._loadingFor === lang) return;
+    this._loadingFor = lang;
+    loadLanguage(lang).then(() => { if (this._loadingFor === lang) this._render(); });
+  }
+
+  _meId() {
+    const uid = this._hass?.user?.id;
+    if (!uid) return null;
+    return Object.values(this._hass.states).find((s) => s.entity_id.startsWith("person.") && s.attributes.user_id === uid)?.entity_id || null;
+  }
+
+  /* Offene und überfällige Aufgaben für diese Anzeige (Liste und Person aus der Konfiguration) */
+  _counts() {
+    let tasks = this._tasks.filter((t) => !t.done);
+    const rawList = String(this._cfg.list || "").trim().toLowerCase();
+    if (rawList) {
+      const id = this._lists.find((l) => l.id.toLowerCase() === rawList || l.name.toLowerCase() === rawList)?.id;
+      tasks = id ? tasks.filter((t) => (t.list || "general") === id) : [];
+    }
+    const person = this._cfg.person === "me" ? this._meId() : this._cfg.person;
+    if (this._cfg.person && person) tasks = tasks.filter((t) => t.assignees.includes(person));
+    return { open: tasks.length, overdue: tasks.filter((t) => t.due && daysFromToday(t.due) < 0).length };
+  }
+
+  _build() {
+    const root = this.shadowRoot;
+    this._body = h("div");
+    this._card = h("ha-card", {}, this._body);
+    root.replaceChildren(h("style", { textContent: BADGE_STYLE }), this._card);
+    this._render();
+  }
+
+  _tapAction() {
+    const a = this._cfg.tap_action;
+    return a && typeof a === "object" && a.action && a.action !== "none" ? a : null;
+  }
+
+  _fireTap() {
+    this.dispatchEvent(new CustomEvent("hass-action", {
+      bubbles: true, composed: true,
+      detail: { config: { tap_action: this._tapAction(), entity: this._cfg.entity }, action: "tap" },
+    }));
+  }
+
+  _render() {
+    if (!this._body || !this._hass || !TR.en) return;
+    const { open, overdue } = this._counts();
+    const show = this._cfg.show;
+    const parts = [];
+    if (show === "overdue") {
+      parts.push(overdue ? h("span", { class: "late", text: this._t("badge_overdue", { n: overdue }) }) : h("span", { text: this._t("badge_no_overdue") }));
+    } else if (!open) {
+      parts.push(h("span", { text: this._t("badge_all_done") }));
+    } else {
+      parts.push(h("span", { text: this._t("badge_open", { n: open }) }));
+      if (show !== "open" && overdue) parts.push(h("span", { class: "late", text: this._t("badge_overdue", { n: overdue }) }));
+    }
+    const late = show === "overdue" ? overdue > 0 : overdue > 0 && show !== "open";
+    const label = this._cfg.title !== undefined ? this._cfg.title : this._cfg.person === "me" ? this._t("badge_mine") : this._t("title");
+    const summary = [label, ...parts.map((p) => p.textContent)].filter(Boolean).join(": ").replace(/: /, ": ");
+    const tap = this._tapAction();
+    const inner = [
+      h("span", { class: `ico${late ? " late" : ""}` }, h("ha-icon", { icon: this._cfg.icon || BADGE_DEFAULTS.icon })),
+      h("span", { class: "txt" }, label ? h("span", { class: "label", text: label }) : null, h("span", { class: "main" }, parts)),
+    ];
+    const el = tap
+      ? h("button", { type: "button", class: "badge", "aria-label": summary, onclick: () => this._fireTap() }, inner)
+      : h("div", { class: "badge", role: "group", "aria-label": summary }, inner);
+    this._body.replaceChildren(el);
+    this._card.lang = usableLang(this._lang());
+  }
+}
+
+class TaskBoardBadgeEditor extends HTMLElement {
+  setConfig(config) { this._config = { ...config }; this._render(); }
+  set hass(hass) { this._hass = hass; this._render(); }
+  _lang() { return pickLang("auto", this._hass); }
+
+  _schema(lang) {
+    const select = (options, extra = {}) => ({ select: { mode: "dropdown", options, ...extra } });
+    const persons = Object.keys(this._hass.states).filter((id) => id.startsWith("person.")).map((id) => ({ value: id, label: this._hass.states[id].attributes.friendly_name || id }));
+    return [
+      { name: "title", selector: { text: {} } },
+      { name: "list", selector: select([{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: l.name }))], { custom_value: true }) },
+      { name: "person", selector: select([{ value: "", label: tr(lang, "opt_person_all") }, { value: "me", label: tr(lang, "opt_person_me") }, ...persons]) },
+      { name: "show", selector: select(["both", "open", "overdue"].map((v) => ({ value: v, label: tr(lang, `opt_show_${v}`) }))) },
+      { name: "icon", selector: { icon: {} } },
+      { name: "tap_action", selector: { ui_action: {} } },
+    ];
+  }
+
+  _render() {
+    if (!this._config || !this._hass) return;
+    const lang = this._lang();
+    if (this._loadedFor !== lang) { this._loadedFor = lang; loadLanguage(lang).then(() => this._render()); }
+    if (!this._listsRequested) {
+      this._listsRequested = true;
+      Promise.resolve(this._hass.callWS?.({ type: "task_board/lists" })).then((r) => { this._lists = r?.lists || []; this._render(); }).catch(() => {});
+    }
+    if (!TR.en) return;
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev));
+      this.append(this._form);
+    }
+    this._form.hass = this._hass;
+    this._form.data = { ...BADGE_DEFAULTS, ...this._config };
+    this._form.schema = this._schema(lang);
+    this._form.computeLabel = (schema) => tr(lang, `ed_badge_${schema.name}`);
+  }
+
+  _changed(ev) {
+    ev.stopPropagation();
+    const value = { ...this._config, ...ev.detail.value };
+    for (const k of Object.keys(value)) {
+      if (k === "type") continue;
+      if (k in BADGE_DEFAULTS && k !== "title" && JSON.stringify(value[k]) === JSON.stringify(BADGE_DEFAULTS[k])) delete value[k];
+      else if (value[k] === undefined || (value[k] === "" && k !== "title") || (k === "tap_action" && (!value[k] || value[k].action === "none"))) delete value[k];
+    }
+    this._config = value;
+    this._render();
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: value }, bubbles: true, composed: true }));
+  }
+}
+
 customElements.define("task-board-card", TaskBoardCard);
 customElements.define("task-board-card-editor", TaskBoardCardEditor);
+customElements.define("task-board-badge", TaskBoardBadge);
+customElements.define("task-board-badge-editor", TaskBoardBadgeEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "task-board-card",
   name: "Task Board",
   description: "Task list with due dates, people, repeating tasks and reminders",
+  preview: false,
+});
+window.customCards.push({
+  type: "task-board-badge",
+  name: "Task Board (mini)",
+  description: "Tiny read-only display: open and overdue tasks",
   preview: false,
 });

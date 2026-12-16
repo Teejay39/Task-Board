@@ -122,5 +122,21 @@
   "list_ph": "Liste (neue einfach eintippen)",
   "list_new": "➕ Neue Liste „{name}“ wird angelegt",
   "update_notice": "Task Board wurde aktualisiert. Bitte neu laden, damit die neue Version aktiv wird.",
-  "reload": "Neu laden"
+  "reload": "Neu laden",
+  "badge_open": "{n} offen",
+  "badge_overdue": "{n} überfällig",
+  "badge_all_done": "Alles erledigt ✓",
+  "badge_no_overdue": "Nichts überfällig ✓",
+  "badge_mine": "Meine Aufgaben",
+  "ed_badge_title": "Beschriftung (leer lassen für Standard)",
+  "ed_badge_list": "Liste (leer = alle Listen)",
+  "ed_badge_person": "Aufgaben von",
+  "ed_badge_show": "Anzeigen",
+  "ed_badge_icon": "Symbol",
+  "ed_badge_tap_action": "Aktion beim Tippen (optional)",
+  "opt_person_all": "Allen",
+  "opt_person_me": "Mir (angemeldete Person)",
+  "opt_show_both": "Offen und überfällig",
+  "opt_show_open": "Nur offen",
+  "opt_show_overdue": "Nur überfällig"
 }

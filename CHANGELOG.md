@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- **New:** A second, tiny read-only card: `custom:task-board-badge` ("Task Board (mini)"). It shows how many tasks are open and overdue, for all tasks, one list or one person (`person: me` = the logged-in person). Nothing can be changed in it. It can optionally open a page when tapped (`tap_action`). It has its own visual editor.
+- **Changed:** The notifications "A task was assigned to you" and "It's your turn" no longer have buttons (Done / Remind tomorrow), because they were of no use there. Reminders and overdue messages keep their buttons.
+
 ## 0.7.2
 
 - **Fixed:** After an update the browser sometimes kept showing the old card until you pressed `Ctrl+Shift+R`, because the dashboard page itself was cached and still pointed at the old file. The card now notices this: it compares its own version with the one of the integration, and if they differ, a notice with a **Reload** button appears at the top of the card. The button clears the cache and reloads the page, also in the mobile app. (The very first update to this version may still need one hard reload.)
