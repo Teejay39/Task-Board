@@ -1,4 +1,4 @@
-"""Task Board – Aufgabenliste mit Fälligkeit, Personen und Erinnerungen."""
+"""Task Board – Aufgabenliste mit Fälligkeit, Personen, Wiederholungen und Erinnerungen."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -13,48 +13,73 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CARD_URL, DOMAIN, FRONTEND_VERSION
-from .manager import TaskManager
+from .const import CARD_URL, DOMAIN, FRONTEND_VERSION, PLATFORMS, SIGNAL_UPDATED
+from .manager import REPEAT_UNITS, TaskManager
 
 DUE = vol.Any(None, cv.string)
+REPEAT = vol.Any(
+    None,
+    vol.Schema(
+        {
+            vol.Required("unit"): vol.In(list(REPEAT_UNITS)),
+            vol.Required("every"): vol.All(int, vol.Range(min=1, max=365)),
+        }
+    ),
+)
+TITLE = vol.All(cv.string, vol.Length(min=1, max=200))
 
 
 def _manager(hass: HomeAssistant) -> TaskManager:
     mgr = hass.data.get(DOMAIN)
     if mgr is None:
-        raise ServiceValidationError("Die Task-Board-Integration ist nicht eingerichtet.")
+        raise ServiceValidationError("Task Board ist nicht eingerichtet.")
     return mgr
+
+
+def _actor(hass: HomeAssistant, connection) -> str | None:
+    """Welche person.* gehört zum angemeldeten Benutzer?"""
+    user = connection.user
+    if user is None:
+        return None
+    for state in hass.states.async_all("person"):
+        if state.attributes.get("user_id") == user.id:
+            return state.entity_id
+    return None
 
 
 # ---------------------------- WebSocket-API für die Karte ----------------------------
 @websocket_api.websocket_command({vol.Required("type"): "task_board/subscribe"})
 @callback
 def ws_subscribe(hass, connection, msg):
-    mgr = _manager(hass)
-
     @callback
-    def forward(payload):
-        connection.send_message(websocket_api.event_message(msg["id"], payload))
+    def forward():
+        mgr = hass.data.get(DOMAIN)
+        if mgr is not None:
+            connection.send_message(websocket_api.event_message(msg["id"], mgr.snapshot()))
 
-    connection.subscriptions[msg["id"]] = mgr.subscribe(forward)
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_UPDATED, forward)
     connection.send_result(msg["id"])
-    forward(mgr.snapshot())
+    forward()
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "task_board/add",
-        vol.Required("title"): vol.All(cv.string, vol.Length(min=1, max=200)),
+        vol.Required("title"): TITLE,
         vol.Optional("due"): DUE,
         vol.Optional("assignees", default=[]): [cv.entity_id],
+        vol.Optional("repeat"): REPEAT,
     }
 )
 @callback
 def ws_add(hass, connection, msg):
-    task = _manager(hass).add(msg["title"], msg.get("due"), msg["assignees"])
+    task = _manager(hass).add(
+        msg["title"], msg.get("due"), msg["assignees"], msg.get("repeat"), _actor(hass, connection)
+    )
     connection.send_result(msg["id"], {"id": task["id"]})
 
 
@@ -62,18 +87,19 @@ def ws_add(hass, connection, msg):
     {
         vol.Required("type"): "task_board/update",
         vol.Required("task_id"): cv.string,
-        vol.Optional("title"): vol.All(cv.string, vol.Length(min=1, max=200)),
+        vol.Optional("title"): TITLE,
         vol.Optional("due"): DUE,
         vol.Optional("assignees"): [cv.entity_id],
+        vol.Optional("repeat"): REPEAT,
     }
 )
 @callback
 def ws_update(hass, connection, msg):
-    fields = {k: msg[k] for k in ("title", "due", "assignees") if k in msg}
-    if _manager(hass).update(msg["task_id"], **fields):
+    fields = {k: msg[k] for k in ("title", "due", "assignees", "repeat") if k in msg}
+    if _manager(hass).update(msg["task_id"], actor=_actor(hass, connection), **fields):
         connection.send_result(msg["id"])
     else:
-        connection.send_error(msg["id"], "not_found", "Aufgabe nicht gefunden")
+        connection.send_error(msg["id"], "not_found", "Task not found")
 
 
 @websocket_api.websocket_command(
@@ -85,10 +111,10 @@ def ws_update(hass, connection, msg):
 )
 @callback
 def ws_set_done(hass, connection, msg):
-    if _manager(hass).set_done(msg["task_id"], msg["done"]):
+    if _manager(hass).set_done(msg["task_id"], msg["done"], _actor(hass, connection)):
         connection.send_result(msg["id"])
     else:
-        connection.send_error(msg["id"], "not_found", "Aufgabe nicht gefunden")
+        connection.send_error(msg["id"], "not_found", "Task not found")
 
 
 @websocket_api.websocket_command(
@@ -99,7 +125,18 @@ def ws_delete(hass, connection, msg):
     if _manager(hass).delete(msg["task_id"]):
         connection.send_result(msg["id"])
     else:
-        connection.send_error(msg["id"], "not_found", "Aufgabe nicht gefunden")
+        connection.send_error(msg["id"], "not_found", "Task not found")
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "task_board/restore", vol.Required("task"): dict}
+)
+@callback
+def ws_restore(hass, connection, msg):
+    if _manager(hass).restore(msg["task"]):
+        connection.send_result(msg["id"])
+    else:
+        connection.send_error(msg["id"], "exists", "Task already exists")
 
 
 # ---------------------------- Einrichtung ----------------------------
@@ -112,11 +149,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # Karte wird automatisch in jedes Dashboard geladen – keine Ressource nötig
     add_extra_js_url(hass, f"{CARD_URL}?v={FRONTEND_VERSION}")
 
-    for command in (ws_subscribe, ws_add, ws_update, ws_set_done, ws_delete):
+    for command in (ws_subscribe, ws_add, ws_update, ws_set_done, ws_delete, ws_restore):
         websocket_api.async_register_command(hass, command)
 
     async def handle_add_task(call: ServiceCall) -> None:
-        _manager(hass).add(call.data["title"], call.data.get("due"), call.data.get("assignees", []))
+        repeat = None
+        if call.data.get("repeat_unit"):
+            repeat = {"unit": call.data["repeat_unit"], "every": int(call.data.get("repeat_every", 1))}
+        _manager(hass).add(
+            call.data["title"], call.data.get("due"), call.data.get("assignees", []), repeat
+        )
 
     hass.services.async_register(
         DOMAIN,
@@ -127,6 +169,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 vol.Required("title"): cv.string,
                 vol.Optional("due"): DUE,
                 vol.Optional("assignees", default=[]): cv.entity_ids,
+                vol.Optional("repeat_unit"): vol.In(list(REPEAT_UNITS)),
+                vol.Optional("repeat_every", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
             }
         ),
     )
@@ -138,23 +182,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await mgr.async_load()
     hass.data[DOMAIN] = mgr
 
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Optionen geändert (Personen, Sprache, …): sauber neu laden
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
     entry.async_on_unload(
         async_track_time_interval(hass, mgr.async_maintenance, timedelta(minutes=15))
     )
-    await mgr.async_maintenance()  # direkt beim Start einmal prüfen
+    await mgr.async_maintenance()  # direkt beim Start prüfen; aktualisiert auch offene Karten
     return True
 
 
-async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Optionen geändert: Karten sofort aktualisieren (kein Neuladen nötig)."""
-    mgr = hass.data.get(DOMAIN)
-    if mgr:
-        mgr.push_update()
+async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    mgr: TaskManager | None = hass.data.pop(DOMAIN, None)
-    if mgr:
-        await mgr.async_flush()
-    return True
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        mgr: TaskManager | None = hass.data.pop(DOMAIN, None)
+        if mgr:
+            await mgr.async_flush()
+    return unloaded

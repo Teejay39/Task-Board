@@ -14,17 +14,61 @@
     "step": {
       "init": {
         "title": "Task Board – Einstellungen",
-        "description": "Lege fest, welche Personen in der Karte zur Auswahl stehen. Ohne Auswahl werden alle Personen angezeigt.",
+        "description": "Allgemeine Einstellungen. Bei „Personen zur Auswahl“ legst du fest, wer in der Karte zugewiesen werden kann (leer = alle).",
         "data": {
+          "language": "Sprache der Karte und der Benachrichtigungen",
           "retention_days": "Erledigte Aufgaben nach … Tagen entfernen",
+          "default_due": "Voreingestelltes Datum bei neuen Aufgaben",
           "reminder_lead_days": "Erinnerung … Tage vor Fälligkeit (0 = am Tag selbst)",
-          "reminder_time": "Uhrzeit der Erinnerung",
+          "reminder_time": "Uhrzeit der Erinnerungen",
+          "remind_on_due_day": "Zusätzliche Erinnerung am Fälligkeitstag",
+          "remind_overdue_daily": "Täglich erinnern, solange eine Aufgabe überfällig ist",
+          "notify_on_assign": "Person benachrichtigen, wenn ihr eine Aufgabe zugewiesen wird",
+          "notify_on_done": "Ersteller benachrichtigen, wenn jemand anderes die Aufgabe erledigt",
           "persons": "Personen zur Auswahl (leer = alle)"
         }
       },
       "notify": {
         "title": "Task Board – Benachrichtigungen",
-        "description": "Trage pro Person den Benachrichtigungsdienst des Handys ein, z. B. notify.mobile_app_pixel_8. Leer lassen = keine Erinnerung für diese Person."
+        "description": "Wähle pro Person den Benachrichtigungsdienst des Handys aus der Liste (z. B. notify.mobile_app_pixel_8). Eigene Dienste kannst du auch eintippen."
+      }
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Automatisch (wie Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
+      }
+    },
+    "default_due": {
+      "options": {
+        "none": "Kein Datum",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "in_3_days": "In 3 Tagen",
+        "in_1_week": "In 1 Woche"
+      }
+    },
+    "repeat_unit": {
+      "options": {
+        "day": "Tag(e)",
+        "week": "Woche(n)",
+        "month": "Monat(e)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "open": {
+        "name": "Offene Aufgaben"
+      },
+      "overdue": {
+        "name": "Überfällige Aufgaben"
+      },
+      "person_open": {
+        "name": "Offene Aufgaben ({person})"
       }
     }
   },
@@ -44,6 +88,14 @@
         "assignees": {
           "name": "Personen",
           "description": "Wer ist zuständig?"
+        },
+        "repeat_unit": {
+          "name": "Wiederholung",
+          "description": "Einheit der Wiederholung. Leer lassen für keine Wiederholung."
+        },
+        "repeat_every": {
+          "name": "Alle …",
+          "description": "Abstand der Wiederholung, z. B. 2 bei „alle 2 Wochen“."
         }
       }
     }

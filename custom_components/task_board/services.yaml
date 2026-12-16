@@ -12,3 +12,18 @@ add_task:
         entity:
           domain: person
           multiple: true
+    repeat_unit:
+      selector:
+        select:
+          options:
+            - day
+            - week
+            - month
+          translation_key: repeat_unit
+    repeat_every:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 365
+          mode: box

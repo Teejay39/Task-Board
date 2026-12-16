@@ -2,18 +2,32 @@
 
 DOMAIN = "task_board"
 
+CONF_LANGUAGE = "language"
 CONF_RETENTION_DAYS = "retention_days"
 CONF_LEAD_DAYS = "reminder_lead_days"
 CONF_REMINDER_TIME = "reminder_time"
-CONF_NOTIFY = "notify_targets"
+CONF_REMIND_DUE_DAY = "remind_on_due_day"
+CONF_REMIND_OVERDUE = "remind_overdue_daily"
+CONF_NOTIFY_ASSIGN = "notify_on_assign"
+CONF_NOTIFY_DONE = "notify_on_done"
+CONF_DEFAULT_DUE = "default_due"
 CONF_PERSONS = "persons"
+CONF_NOTIFY = "notify_targets"
 
+DEFAULT_LANGUAGE = "auto"
 DEFAULT_RETENTION_DAYS = 3
 DEFAULT_LEAD_DAYS = 1
 DEFAULT_REMINDER_TIME = "09:00:00"
+DEFAULT_DUE = "tomorrow"
+
+# Vorbelegung des Datums in der Karte (Tage ab heute, None = leer)
+DUE_OFFSETS = {"none": None, "today": 0, "tomorrow": 1, "in_3_days": 3, "in_1_week": 7}
 
 STORAGE_VERSION = 1
+SIGNAL_UPDATED = f"{DOMAIN}_updated"
 EVENT_REMINDER = f"{DOMAIN}_reminder"
 
-FRONTEND_VERSION = "0.2.0"
+PLATFORMS = ["sensor"]
+
+FRONTEND_VERSION = "0.3.0"
 CARD_URL = "/task_board_static/task-board-card.js"

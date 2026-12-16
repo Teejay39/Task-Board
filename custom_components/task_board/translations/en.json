@@ -14,36 +14,88 @@
     "step": {
       "init": {
         "title": "Task Board – Settings",
-        "description": "Choose which people can be selected in the card. With no selection, all people are shown.",
+        "description": "General settings. Under “People to choose from” you decide who can be assigned in the card (empty = everyone).",
         "data": {
+          "language": "Language of the card and notifications",
           "retention_days": "Remove completed tasks after … days",
+          "default_due": "Preset date for new tasks",
           "reminder_lead_days": "Remind … days before due date (0 = same day)",
-          "reminder_time": "Reminder time",
+          "reminder_time": "Time of the reminders",
+          "remind_on_due_day": "Additional reminder on the due date",
+          "remind_overdue_daily": "Remind daily while a task is overdue",
+          "notify_on_assign": "Notify a person when a task is assigned to them",
+          "notify_on_done": "Notify the creator when someone else completes the task",
           "persons": "People to choose from (empty = all)"
         }
       },
       "notify": {
         "title": "Task Board – Notifications",
-        "description": "Enter the notify service of each person's phone, e.g. notify.mobile_app_pixel_8. Leave empty for no reminder for that person."
+        "description": "Pick each person's phone notification service from the list (e.g. notify.mobile_app_pixel_8). You can also type your own service."
+      }
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Automatic (same as Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
+      }
+    },
+    "default_due": {
+      "options": {
+        "none": "No date",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "in_3_days": "In 3 days",
+        "in_1_week": "In 1 week"
+      }
+    },
+    "repeat_unit": {
+      "options": {
+        "day": "day(s)",
+        "week": "week(s)",
+        "month": "month(s)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "open": {
+        "name": "Open tasks"
+      },
+      "overdue": {
+        "name": "Overdue tasks"
+      },
+      "person_open": {
+        "name": "Open tasks ({person})"
       }
     }
   },
   "services": {
     "add_task": {
-      "name": "Aufgabe hinzufügen",
-      "description": "Legt eine neue Aufgabe an.",
+      "name": "Add task",
+      "description": "Creates a new task.",
       "fields": {
         "title": {
-          "name": "Titel",
-          "description": "Was ist zu tun?"
+          "name": "Title",
+          "description": "What needs to be done?"
         },
         "due": {
-          "name": "Fällig am",
-          "description": "Fälligkeitsdatum."
+          "name": "Due date",
+          "description": "Due date."
         },
         "assignees": {
-          "name": "Personen",
-          "description": "Wer ist zuständig?"
+          "name": "People",
+          "description": "Who is responsible?"
+        },
+        "repeat_unit": {
+          "name": "Repeat",
+          "description": "Unit of the repetition. Leave empty for no repetition."
+        },
+        "repeat_every": {
+          "name": "Every …",
+          "description": "Interval, e.g. 2 for “every 2 weeks”."
         }
       }
     }
