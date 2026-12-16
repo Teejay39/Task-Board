@@ -19,7 +19,7 @@ The card and the notifications are available in **English and German**, and more
 - Tasks with title, due date (optional time), people (your `person` entities), notes, priority and category
 - **Several lists:** Household, Garden, Shopping, ... Each card shows one list (or all), and each list is its own to-do list
 - **Compact card:** the form is collapsed by default, the list is grouped by due date
-- **Quick entry:** `Laundry tomorrow 18:00 @Julia #Household !`
+- **Quick entry:** `Laundry tomorrow 18:00 @Anna #Household !`
 - **Repeating tasks:** daily, weekly, every 2 weeks or monthly. Completing a task creates the next one.
 - **In turns:** a repeating task passes to the next person every round (trash, dishes, ...) and tells them it's their turn
 - **Statistics:** who completed how much in the last 7 days, 30 days or 12 months, in the card and as sensors
@@ -103,7 +103,7 @@ Type everything into the title field and press Enter:
 | --- | --- |
 | `tomorrow`, `today`, `monday`, `24.12.` at the **end** | Due date (also `morgen`, `heute`, `montag`, ...) |
 | `18:00` or `at 18:00` at the end | Time |
-| `@Julia` | Assigns Julia |
+| `@Anna` | Assigns Anna |
 | `#Household` | Category |
 | `!` | High priority |
 
@@ -143,14 +143,17 @@ Notifications that tell you who did something need your login to be linked to a 
 
 ## Several lists
 
-By default there is one list, "General". Under **Settings → Devices & services → Task Board → Configure** you can add more lists
-(type a name, press Enter).
+By default there is one list, "General". Create more lists right in the card by typing a new name into the list field,
+or under **Settings → Devices & services → Task Board → Configure** (type a name, press Enter). Removing a list works there too.
 
 - Every card shows **all lists** unless you set `list: Household` (name or ID). Then it only shows that list, and new tasks go there.
-- Without `list`, the form has a list picker, tasks show a 📂 chip, and `group_by: list` groups by list.
+- Without `list`, the form has a **list field**: start typing to pick a list, or type a new name and the list is created when you save (a note shows "New list ... will be created").
+- A card with `list: Garden` for a list that does not exist yet shows an empty board and creates the list with its first task.
+- Tasks show a 📂 chip, and `group_by: list` groups by list.
 - Every list gets its own **to-do list** entity, for example `todo.task_board_household`.
 - Existing tasks stay in "General". If you remove a list, its tasks move back to "General" (they come back if you add the list again with the same name).
 - Renaming a list creates a new list. Move its tasks over by editing them in the card.
+- Creating a list reloads the integration for a moment, because every list gets its own to-do list entity.
 
 ## Doing tasks in turns
 

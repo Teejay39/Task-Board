@@ -142,7 +142,7 @@
         },
         "list": {
           "name": "List",
-          "description": "Name or ID of the list. Empty = General."
+          "description": "Name of the list. It is created if it does not exist yet. Empty = General."
         }
       }
     },
