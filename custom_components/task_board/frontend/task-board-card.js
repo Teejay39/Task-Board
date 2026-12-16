@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.8.2";
+const CARD_VERSION = "0.8.3";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -1413,9 +1413,13 @@ window.customCards.push({
   description: "Task list with due dates, people, repeating tasks and reminders",
   preview: false,
 });
+/* Mini-Anzeige: Name und Beschreibung in der Kartenauswahl in der Browsersprache, mit Suchwörtern (mini, Übersicht, Info …) */
+const _deUi = String((typeof navigator !== "undefined" && navigator.language) || "").toLowerCase().startsWith("de");
 window.customCards.push({
   type: "task-board-badge",
-  name: "Task Board (mini)",
-  description: "Tiny read-only display: open and overdue tasks",
-  preview: false,
+  name: _deUi ? "Task Board Mini-Anzeige" : "Task Board mini display",
+  description: _deUi
+    ? "Winzige Info-Anzeige (nur lesen): offene und überfällige Aufgaben, Zähler, nächste Aufgaben. Mini, Übersicht"
+    : "Tiny read-only info display: open and overdue tasks, counter, next tasks. Mini, overview, badge",
+  preview: true,
 });

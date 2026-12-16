@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3
+
+- **Changed:** The mini display is easier to find in the card picker: it now has its own name in your browser language ("Task Board Mini-Anzeige" / "Task Board mini display"), a description with search words (mini, overview, info) and a live preview in the list.
+
 ## 0.8.2
 
 - **Fixed:** In the mini display the people's pictures were not lined up: depending on how many people a task had, they sat further left or right and overlapped. The pictures now have a fixed column of their own, left-aligned, so title, pictures and due date stand neatly below each other in every row.

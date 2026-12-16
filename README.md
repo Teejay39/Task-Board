@@ -186,7 +186,7 @@ The messages "a task was assigned to you" and "it's your turn" are information o
 ## Mini display
 
 `custom:task-board-badge` is a second, tiny card. It shows the numbers (for example **3 open, 1 overdue**) and the next tasks with their due date, and has nothing
-to set or tick, so it fits next to other tiles or in a header. Add it with **Add card → Task Board (mini)** and set it up in the editor.
+to set or tick, so it fits next to other tiles or in a header. Add it with **Add card**, search for `mini` or `Task Board` (it is listed as **Task Board mini display** / **Task Board Mini-Anzeige**) and set it up in the visual editor. If it is not listed, reload the page once (`Ctrl+Shift+R`); you can always add it by hand with `type: custom:task-board-badge`.
 
 <p align="center"><img src="docs/images/badge.png" alt="Four mini displays: next tasks of all lists, only mine, one list, and numbers only" width="380"></p>
 
