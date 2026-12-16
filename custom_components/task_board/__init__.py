@@ -28,6 +28,7 @@ REPEAT = vol.Any(
         {
             vol.Required("unit"): vol.In(list(REPEAT_UNITS)),
             vol.Required("every"): vol.All(int, vol.Range(min=1, max=365)),
+            vol.Optional("from"): vol.In(["due", "done"]),
         }
     ),
 )
@@ -199,7 +200,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def handle_add_task(call: ServiceCall) -> None:
         repeat = None
         if call.data.get("repeat_unit"):
-            repeat = {"unit": call.data["repeat_unit"], "every": int(call.data.get("repeat_every", 1))}
+            repeat = {"unit": call.data["repeat_unit"], "every": int(call.data.get("repeat_every", 1)), "from": call.data.get("repeat_from", "due")}
         _manager(hass).add(
             call.data["title"],
             call.data.get("due"),
@@ -237,6 +238,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 vol.Optional("assignees", default=[]): cv.entity_ids,
                 vol.Optional("repeat_unit"): vol.In(list(REPEAT_UNITS)),
                 vol.Optional("repeat_every", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
+                vol.Optional("repeat_from", default="due"): vol.In(["due", "done"]),
                 vol.Optional("notes", default=""): NOTES,
                 vol.Optional("priority", default="normal"): PRIORITY,
                 vol.Optional("category", default=""): CATEGORY,

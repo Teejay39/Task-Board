@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.8.4";
+const CARD_VERSION = "0.9.0";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -96,7 +96,8 @@ const addDays = (n, base = today()) => {
   return ymd(t);
 };
 const daysFromToday = (due) => Math.round((parseDay(due) - today()) / DAY);
-const REPEAT_PRESETS = ["", "day:1", "week:1", "week:2", "month:1"];
+const REPEAT_PRESETS = ["", "day:1", "week:1", "week:2", "month:1", "year:1", "custom"];
+const REPEAT_UNIT_LIST = ["day", "week", "month", "year"];
 const MINE_KEY = "task-board-only-mine";
 const PRIO_ORDER = { high: 0, normal: 1, low: 2 };
 
@@ -179,12 +180,17 @@ const STYLE = `
   form { display: grid; gap: 8px; margin-bottom: 14px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .extras { display: grid; gap: 8px; }
-  input[type=text], input[type=date], input[type=time], select, textarea {
+  input[type=text], input[type=date], input[type=time], input[type=number], select, textarea {
     font: inherit; color: var(--primary-text-color); background: var(--secondary-background-color);
     border: 1px solid var(--divider-color); border-radius: 8px; padding: 9px 12px; min-width: 0; box-sizing: border-box;
   }
   input[type=text] { flex: 1 1 180px; }
   select { flex: 1 1 140px; }
+  .rep-row { align-items: center; }
+  .rep-custom { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 200px; }
+  .rep-custom input.rep-n { flex: 0 0 72px; width: 72px; }
+  .rep-custom select.rep-unit { flex: 1 1 90px; }
+  .rep-every { color: var(--secondary-text-color); }
   textarea { width: 100%; resize: vertical; min-height: 56px; }
   input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   button {
@@ -446,6 +452,12 @@ class TaskBoardCard extends HTMLElement {
     this._date = h("input", { type: "date", value: this._defaultDate(), onchange: () => { this._dateTouched = true; this._syncQuick(); } });
     this._time = h("input", { type: "time" });
     this._repeat = h("select");
+    this._repN = h("input", { type: "number", min: 1, max: 365, step: 1, value: 2, class: "rep-n" });
+    this._repUnit = h("select", { class: "rep-unit" });
+    this._repFrom = h("select", { class: "rep-from" });
+    this._repEvery = h("span", { class: "rep-every" });
+    this._repCustom = h("span", { class: "rep-custom", hidden: true }, this._repEvery, this._repN, this._repUnit);
+    this._repRow = h("div", { class: "row rep-row", hidden: true }, this._repCustom, this._repFrom);
     this._quick = h("div", { class: "row" });
     this._chips = h("div", { class: "row" });
     this._priority = h("select");
@@ -453,7 +465,7 @@ class TaskBoardCard extends HTMLElement {
     this._category.setAttribute("list", "tb-cats"); // "list" ist schreibgeschützt, daher als Attribut
     this._catList = h("datalist", { id: "tb-cats" });
     this._notes = h("textarea", { maxLength: 500, rows: 2 });
-    this._repeat.addEventListener("change", () => this._syncRotate());
+    this._repeat.addEventListener("change", () => { this._syncRepeat(); this._syncRotate(); });
     this._rotateBox = h("input", { type: "checkbox" });
     this._rotateText = h("span");
     this._rotateRow = h("label", { class: "rot", hidden: true }, this._rotateBox, this._rotateText);
@@ -466,7 +478,7 @@ class TaskBoardCard extends HTMLElement {
     this._rowMeta = h("div", { class: "row" }, this._priority);
     this._rowList = h("div", { class: "row" }, this._listInput, this._listOptions);
     this._rowCat = h("div", { class: "row sub" }, this._category, this._catList); // Unterebene der Liste
-    this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._rowList, this._listHint, this._rowCat, this._notes);
+    this._extras = h("div", { class: "extras" }, this._rowDate, this._repRow, this._quick, this._chips, this._rotateRow, this._rowMeta, this._rowList, this._listHint, this._rowCat, this._notes);
     this._stats = h("div", { class: "stats", hidden: true });
     this._updateBar = h("div", { class: "update", hidden: true, role: "alert" });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
@@ -522,6 +534,7 @@ class TaskBoardCard extends HTMLElement {
     this._time.hidden = !has("time");
     this._repeat.hidden = !has("repeat");
     this._rowDate.hidden = !(has("date") || has("time") || has("repeat"));
+    this._syncRepeat();
     this._quick.hidden = !(has("quick_dates") && has("date"));
     this._chips.hidden = !has("persons") || !this._chips.childNodes.length;
     this._priority.hidden = !has("priority");
@@ -551,19 +564,53 @@ class TaskBoardCard extends HTMLElement {
   _repeatLabel(rep) {
     if (!rep) return this._t("repeat_none");
     const key = `${rep.unit}:${rep.every}`;
-    const preset = { "day:1": "repeat_day", "week:1": "repeat_week", "week:2": "repeat_week2", "month:1": "repeat_month" }[key];
-    return preset ? this._t(preset) : this._t(`repeat_every_${rep.unit}`, { n: rep.every });
+    const preset = { "day:1": "repeat_day", "week:1": "repeat_week", "week:2": "repeat_week2", "month:1": "repeat_month", "year:1": "repeat_year" }[key];
+    const text = preset ? this._t(preset) : this._t(`repeat_every_${rep.unit}`, { n: rep.every });
+    return rep.from === "done" ? `${text} · ${this._t("repeat_after_done")}` : text;
   }
 
-  _fillRepeat(value = this._repeat.value) {
-    const options = REPEAT_PRESETS.includes(value) ? REPEAT_PRESETS : [...REPEAT_PRESETS, value];
+  /* Aktuelle Auswahl als {unit, every, from?} oder null (keine Wiederholung) */
+  _repeatValue() {
+    const v = this._repeat.value;
+    if (!v) return null;
+    let unit, every;
+    if (v === "custom") {
+      unit = REPEAT_UNIT_LIST.includes(this._repUnit.value) ? this._repUnit.value : "day";
+      every = Math.max(1, Math.min(365, Math.round(Number(this._repN.value)) || 1));
+    } else [unit, every] = [v.split(":")[0], Number(v.split(":")[1])];
+    return this._repFrom.value === "done" ? { unit, every, from: "done" } : { unit, every };
+  }
+
+  /* Eigener Rhythmus und „Zählen ab“ nur zeigen, wenn eine Wiederholung gewählt ist */
+  _syncRepeat() {
+    if (!this._repRow) return;
+    const on = !!this._repeat.value && this._hasField("repeat");
+    this._repRow.hidden = !on;
+    this._repCustom.hidden = this._repeat.value !== "custom";
+  }
+
+  /* Auswahl neu aufbauen (Beschriftungen, Sprache) und auf `rep` setzen */
+  _fillRepeat(rep = this._repeatValue()) {
+    const key = rep ? `${rep.unit}:${rep.every}` : "";
+    const value = !rep ? "" : REPEAT_PRESETS.includes(key) ? key : "custom";
     this._repeat.replaceChildren(
-      ...options.map((v) => {
+      ...REPEAT_PRESETS.map((v) => {
         const [unit, every] = v.split(":");
-        return h("option", { value: v, text: this._repeatLabel(unit ? { unit, every: Number(every) } : null) });
+        const text = v === "custom" ? this._t("repeat_custom") : this._repeatLabel(unit ? { unit, every: Number(every) } : null);
+        return h("option", { value: v, text });
       })
     );
     this._repeat.value = value;
+    if (value === "custom") { this._repN.value = rep.every; }
+    this._repUnit.replaceChildren(...REPEAT_UNIT_LIST.map((u) => h("option", { value: u, text: this._t(`unit_${u}`) })));
+    if (rep && REPEAT_UNIT_LIST.includes(rep.unit)) this._repUnit.value = rep.unit;
+    this._repFrom.replaceChildren(h("option", { value: "due", text: this._t("rep_from_due") }), h("option", { value: "done", text: this._t("rep_from_done") }));
+    this._repFrom.value = rep && rep.from === "done" ? "done" : "due";
+    this._repEvery.textContent = this._t("rep_every");
+    this._repN.setAttribute("aria-label", this._t("rep_every_label"));
+    this._repUnit.setAttribute("aria-label", this._t("rep_unit_label"));
+    this._repFrom.setAttribute("aria-label", this._t("rep_from_label"));
+    this._syncRepeat();
   }
 
   _fillPriority(value = this._priority.value || "normal") {
@@ -712,7 +759,7 @@ class TaskBoardCard extends HTMLElement {
     this._time.value = "";
     this._category.value = "";
     this._notes.value = "";
-    this._fillRepeat("");
+    this._fillRepeat(null);
     this._fillPriority("normal");
     this._rotateBox.checked = false;
     this._listInput.value = "";
@@ -732,7 +779,7 @@ class TaskBoardCard extends HTMLElement {
     this._title.value = task.title;
     this._date.value = task.due ? task.due.slice(0, 10) : "";
     this._time.value = task.due && task.due.length > 10 ? task.due.slice(11, 16) : "";
-    this._fillRepeat(task.repeat ? `${task.repeat.unit}:${task.repeat.every}` : "");
+    this._fillRepeat(task.repeat || null);
     this._fillPriority(task.priority || "normal");
     this._category.value = task.category || "";
     this._listInput.value = task.list ? this._listName(task.list) : "";
@@ -762,8 +809,7 @@ class TaskBoardCard extends HTMLElement {
       const before = this._tasks.find((t) => t.id === this._editing);
       const hadRotation = !!(before && before.rotation && before.rotation.length);
       if (has("repeat")) {
-        const [unit, every] = (this._repeat.value || "").split(":");
-        payload.repeat = unit ? { unit, every: Number(every) } : null;
+        payload.repeat = this._repeatValue();
       }
       if (has("persons") && (has("rotate") || !hadRotation)) {
         // Reihum: nur die Reihenfolge senden – wer gerade dran ist, bleibt erhalten
@@ -782,7 +828,6 @@ class TaskBoardCard extends HTMLElement {
       const p = this._cfg.quick_add ? parseQuick(raw, this._persons(), undefined, this._quickWords()) : { title: raw, persons: [] };
       const date = p.date || this._date.value;
       const time = p.time || (has("time") ? this._time.value : "");
-      const [unit, every] = (this._repeat.value || "").split(":");
       await this._call({
         type: "task_board/add",
         title: p.title || raw,
@@ -790,7 +835,7 @@ class TaskBoardCard extends HTMLElement {
         assignees: [...new Set([...this._selected, ...p.persons])],
         list: this._scope() ? this._scope().raw : this._canPickList() ? this._listInput.value.trim() : "",
         rotation: this._rotateOn() ? [...new Set([...this._selected, ...p.persons])] : [],
-        repeat: unit && has("repeat") ? { unit, every: Number(every) } : null,
+        repeat: has("repeat") ? this._repeatValue() : null,
         priority: p.priority || (has("priority") ? this._priority.value : "normal"),
         category: p.category ?? (has("category") ? this._category.value.trim() : ""),
         notes: has("notes") ? this._notes.value.trim() : "",

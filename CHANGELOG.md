@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- **New:** Repeating tasks with **any interval**. The repeat list in the form has a new entry **Custom interval …** with a number and a unit (days, weeks, months, years), for example "every 3 days". New presets: **Yearly**.
+- **New:** **Count from completion.** Under the repeat setting you can choose whether the next date follows the due date (fixed schedule, as before) or is counted from the day you complete the task ("3 days after completion"). The setting is shown in the list ("↻ Every 3 days · from completion") and can be changed when editing the task.
+- **New:** `task_board.add_task` has the new field `repeat_from` (`due` or `done`) and `repeat_unit` accepts `year`.
+- Existing repeating tasks are not changed and keep their fixed schedule.
+
 ## 0.8.4
 
 - **Fixed:** Hassfest warnings: the dark icon files were identical to the normal icon (Home Assistant uses the normal icon when the dark one is missing), so they were removed from `brand/`. The integration now declares that it is set up from the UI only (`CONFIG_SCHEMA`). Nothing changes for you; this is needed to get listed in the HACS default list.

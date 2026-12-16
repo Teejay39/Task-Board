@@ -141,5 +141,19 @@
   "opt_show_overdue": "Nur überfällig",
   "badge_tomorrow": "Morgen",
   "ed_badge_items": "Nächste Aufgaben anzeigen (0 = nur Zahlen)",
-  "ed_badge_show_persons": "Personen anzeigen"
+  "ed_badge_show_persons": "Personen anzeigen",
+  "repeat_year": "Jährlich",
+  "repeat_every_year": "Alle {n} Jahre",
+  "repeat_custom": "Eigener Rhythmus …",
+  "rep_every": "Alle",
+  "rep_every_label": "Anzahl",
+  "rep_unit_label": "Einheit",
+  "rep_from_label": "Nächsten Termin zählen ab",
+  "unit_day": "Tage",
+  "unit_week": "Wochen",
+  "unit_month": "Monate",
+  "unit_year": "Jahre",
+  "rep_from_due": "Fester Rhythmus (ab Fälligkeit)",
+  "rep_from_done": "Ab Erledigung zählen",
+  "repeat_after_done": "ab Erledigung"
 }

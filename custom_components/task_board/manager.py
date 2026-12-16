@@ -46,7 +46,7 @@ from .i18n import action_labels, build_notification, general_list_name, resolve_
 
 _LOGGER = logging.getLogger(__name__)
 
-REPEAT_UNITS = {"day": "days", "week": "weeks", "month": "months"}
+REPEAT_UNITS = {"day": "days", "week": "weeks", "month": "months", "year": "years"}
 PRIORITIES = ("low", "normal", "high")
 HISTORY_DAYS = 365  # so lange werden erledigte Aufgaben für die Auswertung gezählt
 HISTORY_MAX = 5000
@@ -63,7 +63,7 @@ TASK_DEFAULTS: dict[str, Any] = {
     "notified": False,  # Vorab-Erinnerung gesendet
     "notified_due": False,  # Erinnerung am Fälligkeitstag gesendet
     "last_overdue": None,  # Datum der letzten Überfällig-Meldung
-    "repeat": None,  # {"unit": "day|week|month", "every": n}
+    "repeat": None,  # {"unit": "day|week|month|year", "every": n, "from": "done" (optional: ab Erledigung zählen)}
     "next_id": None,  # Folgeaufgabe, die beim Erledigen erzeugt wurde
     "notes": "",
     "priority": "normal",  # low | normal | high
@@ -91,7 +91,10 @@ def _clean_repeat(value: Any) -> dict[str, Any] | None:
         every = int(value.get("every", 1))
     except (TypeError, ValueError):
         return None
-    return {"unit": value["unit"], "every": max(1, min(every, 365))}
+    cleaned: dict[str, Any] = {"unit": value["unit"], "every": max(1, min(every, 365))}
+    if value.get("from") == "done":  # Standard (ab Fälligkeit) wird nicht gespeichert
+        cleaned["from"] = "done"
+    return cleaned
 
 
 def _normalize(raw: dict[str, Any]) -> dict[str, Any]:
@@ -466,11 +469,14 @@ class TaskManager:
         repeat = task["repeat"]
         step = relativedelta(**{REPEAT_UNITS[repeat["unit"]]: repeat["every"]})
         today = dt_util.now().date()
-        nxt = (self._due_date(task) or today) + step
-        for _ in range(1000):
-            if nxt >= today:
-                break
-            nxt += step
+        if repeat.get("from") == "done":  # „X Tage nach dem Erledigen“: ab heute zählen
+            nxt = today + step
+        else:
+            nxt = (self._due_date(task) or today) + step
+            for _ in range(1000):
+                if nxt >= today:
+                    break
+                nxt += step
         time_part = task["due"][10:] if task.get("due") and len(task["due"]) > 10 else ""
         return nxt.isoformat() + time_part
 

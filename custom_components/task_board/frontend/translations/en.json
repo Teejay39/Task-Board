@@ -141,5 +141,19 @@
   "opt_show_overdue": "Overdue only",
   "badge_tomorrow": "Tomorrow",
   "ed_badge_items": "Upcoming tasks to show (0 = numbers only)",
-  "ed_badge_show_persons": "Show people"
+  "ed_badge_show_persons": "Show people",
+  "repeat_year": "Yearly",
+  "repeat_every_year": "Every {n} years",
+  "repeat_custom": "Custom interval …",
+  "rep_every": "Every",
+  "rep_every_label": "Number",
+  "rep_unit_label": "Unit",
+  "rep_from_label": "Count the next date from",
+  "unit_day": "days",
+  "unit_week": "weeks",
+  "unit_month": "months",
+  "unit_year": "years",
+  "rep_from_due": "Fixed schedule (from due date)",
+  "rep_from_done": "Count from completion",
+  "repeat_after_done": "from completion"
 }

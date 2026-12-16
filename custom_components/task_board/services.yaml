@@ -19,6 +19,7 @@ add_task:
             - day
             - week
             - month
+            - year
           translation_key: repeat_unit
     repeat_every:
       default: 1
@@ -27,6 +28,14 @@ add_task:
           min: 1
           max: 365
           mode: box
+    repeat_from:
+      default: due
+      selector:
+        select:
+          options:
+            - due
+            - done
+          translation_key: repeat_from
     notes:
       selector:
         text:

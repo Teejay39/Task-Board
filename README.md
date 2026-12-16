@@ -20,7 +20,7 @@ The card and the notifications are available in **English and German**, and more
 - **Several lists:** Household, Garden, Shopping, ... Each card shows one list (or all), and each list is its own to-do list
 - **Compact card:** the form is collapsed by default, the list is grouped by due date
 - **Quick entry:** `Laundry tomorrow 18:00 @Anna #Household !`
-- **Repeating tasks:** daily, weekly, every 2 weeks or monthly. Completing a task creates the next one.
+- **Repeating tasks:** daily, weekly, every 2 weeks, monthly, yearly or **any interval** ("every 3 days"). Completing a task creates the next one. The next date can follow a fixed schedule or be counted **from the day you complete the task** ("3 days after completion")
 - **In turns:** a repeating task passes to the next person every round (trash, dishes, ...) and tells them it's their turn
 - **Statistics:** who completed how much in the last 7 days, 30 days or 12 months, in the card and as sensors
 - **To-do list and calendar:** all tasks also appear as a Home Assistant to-do list and calendar
@@ -156,6 +156,17 @@ or under **Settings → Devices & services → Task Board → Configure** (type 
 - Renaming a list creates a new list. Move its tasks over by editing them in the card.
 - Creating a list reloads the integration for a moment, because every list gets its own to-do list entity.
 
+## Repeating tasks
+
+Choose **Repeat** in the form. Besides the presets there is **Custom interval …**: enter a number and a unit (days, weeks, months, years), for example every 3 days.
+
+Below it you decide how the next date is counted:
+
+- **Fixed schedule (from due date)**, the default: the next date follows the due date. A task due every Monday stays on Mondays, even if you complete it on Wednesday. The next date is never in the past.
+- **Count from completion:** the next date is counted from the day you tick the task. "Change the filter every 3 days from completion" means 3 days after you really did it, however late or early that was. Good for things like checking a level or entering the mileage.
+
+In `task_board.add_task` use `repeat_from: due` or `repeat_from: done`. Existing repeating tasks keep working as before (fixed schedule).
+
 ## Doing tasks in turns
 
 Choose a repeat interval, select **two or more people** and tick **In turns**. Only one person is responsible at a time.
@@ -223,7 +234,7 @@ The sensors for open and overdue tasks list up to 20 tasks in the `tasks` attrib
 
 ## Automations
 
-- Service `task_board.add_task` creates a task (`title`, `due`, `assignees`, `repeat_unit`, `repeat_every`, `notes`, `priority`, `category`, `rotate`, `list`).
+- Service `task_board.add_task` creates a task (`title`, `due`, `assignees`, `repeat_unit`, `repeat_every`, `repeat_from`, `notes`, `priority`, `category`, `rotate`, `list`).
 - Service `task_board.complete_task` completes a task by `task_id` or by `title`.
 - Every reminder also fires the event `task_board_reminder` with `task_id`, `title`, `due`, `assignees` and `kind` (`reminder`, `overdue` or `snooze`).
 

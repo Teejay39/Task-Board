@@ -59,7 +59,8 @@
       "options": {
         "day": "day(s)",
         "week": "week(s)",
-        "month": "month(s)"
+        "month": "month(s)",
+        "year": "year(s)"
       }
     },
     "priority": {
@@ -67,6 +68,12 @@
         "low": "Low",
         "normal": "Normal",
         "high": "High"
+      }
+    },
+    "repeat_from": {
+      "options": {
+        "due": "Due date (fixed schedule)",
+        "done": "Completion (X days later)"
       }
     }
   },
@@ -123,6 +130,10 @@
         "repeat_every": {
           "name": "Every …",
           "description": "Interval, e.g. 2 for “every 2 weeks”."
+        },
+        "repeat_from": {
+          "name": "Count from",
+          "description": "\"due\": fixed schedule from the due date. \"done\": the next date is counted from the day the task is completed (for example 3 days after completion)."
         },
         "notes": {
           "name": "Notes",

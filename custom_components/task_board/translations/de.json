@@ -59,7 +59,8 @@
       "options": {
         "day": "Tag(e)",
         "week": "Woche(n)",
-        "month": "Monat(e)"
+        "month": "Monat(e)",
+        "year": "Jahr(e)"
       }
     },
     "priority": {
@@ -67,6 +68,12 @@
         "low": "Niedrig",
         "normal": "Normal",
         "high": "Hoch"
+      }
+    },
+    "repeat_from": {
+      "options": {
+        "due": "Fälligkeit (fester Rhythmus)",
+        "done": "Erledigung (X Tage danach)"
       }
     }
   },
@@ -123,6 +130,10 @@
         "repeat_every": {
           "name": "Alle …",
           "description": "Abstand der Wiederholung, z. B. 2 bei „alle 2 Wochen“."
+        },
+        "repeat_from": {
+          "name": "Zählen ab",
+          "description": "„due“: fester Rhythmus ab dem Fälligkeitstermin. „done“: der nächste Termin wird ab dem Tag des Erledigens gezählt (z. B. 3 Tage nach dem Erledigen)."
         },
         "notes": {
           "name": "Notiz",
