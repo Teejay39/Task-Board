@@ -138,5 +138,8 @@
   "opt_person_me": "Mir (angemeldete Person)",
   "opt_show_both": "Offen und überfällig",
   "opt_show_open": "Nur offen",
-  "opt_show_overdue": "Nur überfällig"
+  "opt_show_overdue": "Nur überfällig",
+  "badge_tomorrow": "Morgen",
+  "ed_badge_items": "Nächste Aufgaben anzeigen (0 = nur Zahlen)",
+  "ed_badge_show_persons": "Personen anzeigen"
 }

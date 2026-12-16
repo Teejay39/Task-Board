@@ -30,7 +30,7 @@ The card and the notifications are available in **English and German**, and more
   and daily while a task is overdue
 - Notification when a task is **assigned to you**, and when someone else **completes a task you created**
 - **Buttons in reminders:** Done and Remind tomorrow (Android); the "assigned to you" message has no buttons
-- **Mini display:** a second, tiny read-only card that shows how many tasks are open or overdue
+- **Mini display:** a second, tiny read-only card with the number of open and overdue tasks and the next ones due
 - **Only mine** toggle and filter by person
 - **Undo** after deleting a task
 - **Sensors** for open and overdue tasks, in total and per person
@@ -185,10 +185,10 @@ The messages "a task was assigned to you" and "it's your turn" are information o
 
 ## Mini display
 
-`custom:task-board-badge` is a second, tiny card. It only shows numbers (for example **3 open, 1 overdue**) and has nothing
+`custom:task-board-badge` is a second, tiny card. It shows the numbers (for example **3 open, 1 overdue**) and the next tasks with their due date, and has nothing
 to set or tick, so it fits next to other tiles or in a header. Add it with **Add card → Task Board (mini)** and set it up in the editor.
 
-<p align="center"><img src="docs/images/badge.png" alt="Four mini displays: all tasks, my tasks, one list, another list" width="380"></p>
+<p align="center"><img src="docs/images/badge.png" alt="Four mini displays: next tasks of all lists, only mine, one list, and numbers only" width="380"></p>
 
 ```yaml
 type: custom:task-board-badge
@@ -202,6 +202,8 @@ list: Household     # optional, empty = all lists
 | `list` | all lists | Count only one list (id or name) |
 | `person` | everyone | `me` (the person linked to your login) or a person entity such as `person.anna`. Without a linked person, `me` counts everyone |
 | `show` | `both` | `both` (open and overdue), `open` or `overdue` |
+| `items` | `3` | How many of the next tasks to list below the numbers (0 to 10). `0` shows only the numbers. The list is sorted by due date, tasks without a date come last |
+| `show_persons` | `true` | Show the assigned people (as pictures) next to each task |
 | `icon` | `mdi:clipboard-check-outline` | Any icon |
 | `tap_action` | none | Optional, for example `action: navigate` to the page with the big card. Without it the display cannot be tapped |
 | `language` | `auto` | Language of the texts |

@@ -138,5 +138,8 @@
   "opt_person_me": "Me (logged-in person)",
   "opt_show_both": "Open and overdue",
   "opt_show_open": "Open only",
-  "opt_show_overdue": "Overdue only"
+  "opt_show_overdue": "Overdue only",
+  "badge_tomorrow": "Tomorrow",
+  "ed_badge_items": "Upcoming tasks to show (0 = numbers only)",
+  "ed_badge_show_persons": "Show people"
 }

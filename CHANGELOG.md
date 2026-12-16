@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- **Changed:** The mini display (`custom:task-board-badge`) now also lists the next tasks below the numbers, each with its due date (overdue in red, "Today 18:00", "Tomorrow", then the date) and the assigned people. New options: `items` (how many tasks, default 3, `0` = numbers only) and `show_persons`. With `show: overdue` only overdue tasks are listed. The card height adapts automatically.
+
 ## 0.8.0
 
 - **New:** A second, tiny read-only card: `custom:task-board-badge` ("Task Board (mini)"). It shows how many tasks are open and overdue, for all tasks, one list or one person (`person: me` = the logged-in person). Nothing can be changed in it. It can optionally open a page when tapped (`tap_action`). It has its own visual editor.

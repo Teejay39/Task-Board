@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.8.0";
+const CARD_VERSION = "0.8.1";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -1132,11 +1132,12 @@ class TaskBoardCardEditor extends HTMLElement {
 
 /* ===================== Mini-Anzeige (Badge) =====================
    Winzige, rein anzeigende Karte: "3 offen · 1 überfällig". Optional mit Tippen-Aktion (z. B. die große Karte öffnen). */
-const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", language: "auto" };
+const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", items: 3, show_persons: true, language: "auto" };
 
 const BADGE_STYLE = `
   [hidden] { display: none !important; }
   ha-card { display: flex; align-items: center; padding: 0 14px; min-height: 52px; box-sizing: border-box; }
+  ha-card > div { flex: 1 1 auto; min-width: 0; }
   .badge { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; font: inherit; color: var(--primary-text-color);
     background: none; border: none; padding: 0; margin: 0; text-align: left; }
   button.badge { cursor: pointer; border-radius: 8px; }
@@ -1144,10 +1145,23 @@ const BADGE_STYLE = `
   .ico { width: 34px; height: 34px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
     background: var(--secondary-background-color); color: var(--primary-color); --mdc-icon-size: 20px; }
   .ico.late { background: var(--error-color, #db4437); color: #fff; }
-  .txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .txt { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
   .label { font-size: 0.75rem; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .main { display: flex; flex-wrap: wrap; gap: 0 10px; font-weight: 500; }
   .late { color: var(--error-color, #db4437); }
+  .next { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-weight: 400; font-size: 0.875rem; }
+  .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .row .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .t.hi::before { content: "! "; color: var(--error-color, #db4437); font-weight: 700; }
+  .row .d { flex: none; color: var(--secondary-text-color); white-space: nowrap; font-size: 0.8125rem; }
+  .row .d.late { color: var(--error-color, #db4437); }
+  .row .d.soon { color: var(--warning-color, #ffa600); }
+  .row img, .row .ini { width: 18px; height: 18px; border-radius: 50%; flex: none; object-fit: cover; background: var(--secondary-background-color); font-size: 0.625rem; display: inline-flex; align-items: center; justify-content: center; }
+  .row .who { display: inline-flex; flex: none; }
+  .row .who > * + * { margin-left: -5px; box-shadow: 0 0 0 1.5px var(--card-background-color, #fff); }
+  ha-card { padding-top: 6px; padding-bottom: 6px; }
+  .badge { align-items: flex-start; }
+  .ico { margin-top: 5px; }
 `;
 
 class TaskBoardBadge extends HTMLElement {
@@ -1168,8 +1182,8 @@ class TaskBoardBadge extends HTMLElement {
     this._build();
   }
 
-  getCardSize() { return 1; }
-  getGridOptions() { return { columns: 6, rows: 1, min_columns: 3, min_rows: 1 }; }
+  getCardSize() { return 1 + Math.ceil(this._itemCount() / 2); }
+  getGridOptions() { return { columns: 6, rows: "auto", min_columns: 3, min_rows: 1 }; }
 
   set hass(hass) {
     this._hass = hass;
@@ -1223,7 +1237,44 @@ class TaskBoardBadge extends HTMLElement {
     }
     const person = this._cfg.person === "me" ? this._meId() : this._cfg.person;
     if (this._cfg.person && person) tasks = tasks.filter((t) => t.assignees.includes(person));
-    return { open: tasks.length, overdue: tasks.filter((t) => t.due && daysFromToday(t.due) < 0).length };
+    const late = (t) => !!t.due && daysFromToday(t.due) < 0;
+    const next = [...tasks].filter((t) => this._cfg.show !== "overdue" || late(t))
+      .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999") || (PRIO_ORDER[a.priority || "normal"] - PRIO_ORDER[b.priority || "normal"]) || (a.created || "").localeCompare(b.created || ""));
+    return { open: tasks.length, overdue: tasks.filter(late).length, next: next.slice(0, this._itemCount()) };
+  }
+
+  _itemCount() {
+    const n = Math.round(Number(this._cfg.items));
+    return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : BADGE_DEFAULTS.items;
+  }
+
+  _locale() {
+    const l = usableLang(this._lang());
+    const tag = l === "de" ? "de-DE" : l === "en" ? "en-GB" : l;
+    try { return Intl.DateTimeFormat.supportedLocalesOf([tag])[0] || "en-GB"; } catch (e) { return "en-GB"; }
+  }
+
+  /* Kurze Fälligkeit für die Zeilen: "Heute 18:00", "Morgen", "Sa 19.12.", überfällig = rot */
+  _due(task) {
+    if (!task.due) return null;
+    const diff = daysFromToday(task.due);
+    const time = task.due.length > 10 ? ` ${task.due.slice(11, 16)}` : "";
+    const date = parseDay(task.due).toLocaleDateString(this._locale(), { weekday: "short", day: "2-digit", month: "2-digit" });
+    if (diff < 0) return { text: date, cls: "late", full: this._t(diff === -1 ? "overdue_1" : "overdue_n", { n: -diff, date }) };
+    if (diff === 0) return { text: this._t("today") + time, cls: "soon", full: this._t("due_today") + time };
+    if (diff === 1) return { text: this._t("badge_tomorrow") + time, cls: "soon", full: this._t("due_tomorrow", { date }) + time };
+    return { text: date + time, cls: "", full: this._t("due_in", { n: diff, date }) + time };
+  }
+
+  _who(task) {
+    const states = (task.assignees || []).map((id) => this._hass?.states[id]).filter(Boolean).slice(0, 3);
+    if (!states.length || this._cfg.show_persons === false) return null;
+    return h("span", { class: "who" }, states.map((st) => {
+      const name = st.attributes.friendly_name || st.entity_id;
+      return st.attributes.entity_picture
+        ? h("img", { src: st.attributes.entity_picture, alt: name, title: name })
+        : h("span", { class: "ini", title: name, role: "img", "aria-label": name, text: name.slice(0, 1).toUpperCase() });
+    }));
   }
 
   _build() {
@@ -1248,7 +1299,7 @@ class TaskBoardBadge extends HTMLElement {
 
   _render() {
     if (!this._body || !this._hass || !TR.en) return;
-    const { open, overdue } = this._counts();
+    const { open, overdue, next } = this._counts();
     const show = this._cfg.show;
     const parts = [];
     if (show === "overdue") {
@@ -1263,12 +1314,22 @@ class TaskBoardBadge extends HTMLElement {
     const label = this._cfg.title !== undefined ? this._cfg.title : this._cfg.person === "me" ? this._t("badge_mine") : this._t("title");
     const summary = [label, ...parts.map((p) => p.textContent)].filter(Boolean).join(": ").replace(/: /, ": ");
     const tap = this._tapAction();
+    const rows = next.map((t) => {
+      const due = this._due(t);
+      return h("span", { class: "row", role: "listitem" },
+        h("span", { class: `t${t.priority === "high" ? " hi" : ""}`, text: t.title }),
+        this._who(t),
+        due ? h("span", { class: `d ${due.cls}`, text: due.text }) : null);
+    });
+    const spoken = next.map((t) => { const d = this._due(t); return d ? `${t.title} (${d.full})` : t.title; });
+    const summaryFull = spoken.length ? `${summary}. ${spoken.join(", ")}` : summary;
     const inner = [
       h("span", { class: `ico${late ? " late" : ""}` }, h("ha-icon", { icon: this._cfg.icon || BADGE_DEFAULTS.icon })),
-      h("span", { class: "txt" }, label ? h("span", { class: "label", text: label }) : null, h("span", { class: "main" }, parts)),
+      h("span", { class: "txt" }, label ? h("span", { class: "label", text: label }) : null, h("span", { class: "main" }, parts),
+        rows.length ? h("span", { class: "next", role: "list" }, rows) : null),
     ];
     const el = tap
-      ? h("button", { type: "button", class: "badge", "aria-label": summary, onclick: () => this._fireTap() }, inner)
+      ? h("button", { type: "button", class: "badge", "aria-label": summaryFull, onclick: () => this._fireTap() }, inner)
       : h("div", { class: "badge", role: "group", "aria-label": summary }, inner);
     this._body.replaceChildren(el);
     this._card.lang = usableLang(this._lang());
@@ -1288,6 +1349,8 @@ class TaskBoardBadgeEditor extends HTMLElement {
       { name: "list", selector: select([{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: l.name }))], { custom_value: true }) },
       { name: "person", selector: select([{ value: "", label: tr(lang, "opt_person_all") }, { value: "me", label: tr(lang, "opt_person_me") }, ...persons]) },
       { name: "show", selector: select(["both", "open", "overdue"].map((v) => ({ value: v, label: tr(lang, `opt_show_${v}`) }))) },
+      { name: "items", selector: { number: { min: 0, max: 10, step: 1, mode: "box" } } },
+      { name: "show_persons", selector: { boolean: {} } },
       { name: "icon", selector: { icon: {} } },
       { name: "tap_action", selector: { ui_action: {} } },
     ];
