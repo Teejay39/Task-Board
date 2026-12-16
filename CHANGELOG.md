@@ -1,11 +1,14 @@
 # Changelog
 
+## 0.7.1
+
+- **Changed:** Categories are now a sub-level of the list. The category field sits below the list field, indented, and suggests only the categories used in the chosen list. It is no longer in the form by default (add `category` to `form_fields` to show it). Existing categories stay and still show on the tasks, and `#Category` in the quick entry still works.
+
 ## 0.7.0
 
 - **New:** Lists can be created right in the card. The list field in the form suggests your lists while you type, and a new name creates a new list when you save. A note shows when that is about to happen.
 - **New:** A card with `list: Garden` for a list that doesn't exist yet shows an empty board and creates the list with its first task. The card editor accepts a new list name as well.
 - **New:** `task_board.add_task` creates the list from `list` if it doesn't exist.
-- **Changed:** Categories are now a sub-level of the list. The category field sits below the list field, indented, and suggests only the categories used in the chosen list. It is no longer in the form by default (add `category` to `form_fields` to show it). Existing categories stay and still show on the tasks, and `#Category` in the quick entry still works.
 - **Changed:** The list field is available even when there is only the "General" list, so that the first extra list can be created from the card.
 
 ## 0.6.0
