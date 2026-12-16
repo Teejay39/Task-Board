@@ -76,6 +76,22 @@
       },
       "person_open": {
         "name": "Offene Aufgaben ({person})"
+      },
+      "done": {
+        "name": "Erledigt (7 Tage)"
+      },
+      "done_person": {
+        "name": "Erledigt, 7 Tage ({person})"
+      }
+    },
+    "todo": {
+      "tasks": {
+        "name": "Aufgaben"
+      }
+    },
+    "calendar": {
+      "tasks": {
+        "name": "Aufgaben"
       }
     }
   },
@@ -115,6 +131,10 @@
         "category": {
           "name": "Kategorie",
           "description": "z. B. Haushalt oder Garten."
+        },
+        "rotate": {
+          "name": "Reihum",
+          "description": "Wechselt bei jeder Wiederholung zur nächsten Person. Die Personen stehen in der Reihenfolge der Zuweisung; es braucht mindestens zwei Personen und eine Wiederholung."
         }
       }
     },

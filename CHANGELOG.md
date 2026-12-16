@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0
+
+**Home Assistant**
+- **New:** To-do list entity. All tasks appear as a Home Assistant to-do list (title, due date with or without time, description, done). Items can be added, edited, ticked and deleted there, for example by voice.
+- **New:** Calendar entity. Open tasks with a due date show up as all-day events, or as 30 minute events when they have a time.
+- **New:** Sensors "Completed (7 days)", in total and per person, with the 30 and 365 day counts as attributes.
+
+**Tasks**
+- **New:** **In turns.** A repeating task with two or more people passes to the next person after every round. The next person gets a "your turn" notification (with the Done and Remind tomorrow buttons). Also available as `rotate: true` in `task_board.add_task`.
+- **New:** Statistics. Completed tasks are counted for 12 months, even after the tasks themselves have been removed.
+
+**Card**
+- **New:** Checkbox "In turns" in the form (appears once a repeat interval and two people are selected). A 🔄 symbol marks tasks that go in turns.
+- **New:** Optional statistics below the list (`show_stats`, `stats_period`). Both options are in the visual editor, and the new form field can be switched off like the others.
+
 ## 0.4.0
 
 **Card**

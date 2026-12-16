@@ -13,6 +13,9 @@ const I18N = {
     priority: "Priorität", prio_low: "Niedrige Priorität", prio_normal: "Normale Priorität", prio_high: "Hohe Priorität",
     category: "Kategorie", category_ph: "Kategorie (z. B. Haushalt)", notes: "Notiz", notes_ph: "Notiz hinzufügen …",
     only_mine: "Nur meine", counter: "{n} offen",
+    rotate: "Reihum (nach jeder Runde ist die nächste Person dran)", rotation_tip: "Reihum: {names}",
+    stats_week: "Erledigt in den letzten 7 Tagen", stats_month: "Erledigt in den letzten 30 Tagen", stats_year: "Erledigt in den letzten 12 Monaten",
+    stats_total: "Zusammen: {n}",
     group_overdue: "Überfällig", group_today: "Heute", group_tomorrow: "Morgen", group_week: "Diese Woche",
     group_later: "Später", group_nodate: "Ohne Datum", group_nocat: "Ohne Kategorie", group_unassigned: "Nicht zugewiesen",
     empty: "Nichts zu tun.", empty_filtered: "Keine passenden Aufgaben.", done: "Erledigt",
@@ -31,6 +34,8 @@ const I18N = {
     ed_show_person_filter: "Filter nach Person anzeigen", ed_show_mine_button: "Schalter „Nur meine“ anzeigen",
     ed_details: "Angezeigte Angaben pro Aufgabe", ed_form_style: "Formular", ed_form_fields: "Felder im Formular",
     ed_quick_add: "Schnelleingabe (z. B. „Müll morgen @Julia !“)",
+    ed_show_stats: "Auswertung anzeigen (wer wie viel erledigt hat)", ed_stats_period: "Zeitraum der Auswertung",
+    opt_period_week: "7 Tage", opt_period_month: "30 Tage", opt_period_year: "12 Monate",
     opt_auto: "Automatisch (wie Home Assistant)",
     opt_group_none: "Nicht gruppieren", opt_group_date: "Fälligkeit", opt_group_person: "Person", opt_group_category: "Kategorie",
     opt_density_comfortable: "Normal", opt_density_compact: "Kompakt",
@@ -40,6 +45,7 @@ const I18N = {
     opt_detail_category: "Kategorie", opt_detail_notes: "Notiz",
     opt_field_date: "Datum", opt_field_time: "Uhrzeit", opt_field_repeat: "Wiederholung", opt_field_quick_dates: "Schnellauswahl Datum",
     opt_field_persons: "Personen", opt_field_priority: "Priorität", opt_field_category: "Kategorie", opt_field_notes: "Notiz",
+    opt_field_rotate: "Reihum",
   },
   en: {
     title: "Tasks", placeholder: "New task", add: "Add", save: "Save", cancel: "Cancel",
@@ -51,6 +57,9 @@ const I18N = {
     priority: "Priority", prio_low: "Low priority", prio_normal: "Normal priority", prio_high: "High priority",
     category: "Category", category_ph: "Category (e.g. Household)", notes: "Notes", notes_ph: "Add a note …",
     only_mine: "Only mine", counter: "{n} open",
+    rotate: "In turns (the next person is up after each round)", rotation_tip: "In turns: {names}",
+    stats_week: "Completed in the last 7 days", stats_month: "Completed in the last 30 days", stats_year: "Completed in the last 12 months",
+    stats_total: "Together: {n}",
     group_overdue: "Overdue", group_today: "Today", group_tomorrow: "Tomorrow", group_week: "This week",
     group_later: "Later", group_nodate: "No date", group_nocat: "No category", group_unassigned: "Unassigned",
     empty: "Nothing to do.", empty_filtered: "No matching tasks.", done: "Done",
@@ -68,6 +77,8 @@ const I18N = {
     ed_show_person_filter: "Show filter by person", ed_show_mine_button: "Show “Only mine” switch",
     ed_details: "Details shown per task", ed_form_style: "Form", ed_form_fields: "Fields in the form",
     ed_quick_add: "Quick entry (e.g. “Trash tomorrow @Julia !”)",
+    ed_show_stats: "Show statistics (who completed how much)", ed_stats_period: "Statistics period",
+    opt_period_week: "7 days", opt_period_month: "30 days", opt_period_year: "12 months",
     opt_auto: "Automatic (same as Home Assistant)",
     opt_group_none: "Don't group", opt_group_date: "Due date", opt_group_person: "Person", opt_group_category: "Category",
     opt_density_comfortable: "Normal", opt_density_compact: "Compact",
@@ -77,11 +88,12 @@ const I18N = {
     opt_detail_category: "Category", opt_detail_notes: "Notes",
     opt_field_date: "Date", opt_field_time: "Time", opt_field_repeat: "Repeat", opt_field_quick_dates: "Quick date buttons",
     opt_field_persons: "People", opt_field_priority: "Priority", opt_field_category: "Category", opt_field_notes: "Notes",
+    opt_field_rotate: "In turns",
   },
 };
 
 const ALL_DETAILS = ["due", "repeat", "persons", "category", "notes"];
-const ALL_FIELDS = ["date", "time", "repeat", "quick_dates", "persons", "priority", "category", "notes"];
+const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons", "priority", "category", "notes"];
 const DEFAULTS = {
   language: "auto",
   persons: [],
@@ -93,6 +105,8 @@ const DEFAULTS = {
   show_counter: false,
   show_person_filter: false,
   show_mine_button: true,
+  show_stats: false,
+  stats_period: "week",
   details: ALL_DETAILS,
   form_style: "collapsed",
   form_fields: ALL_FIELDS,
@@ -279,6 +293,12 @@ const STYLE = `
   .task.done { opacity: 0.5; }
   .task.done .title { text-decoration: line-through; }
   .empty { color: var(--secondary-text-color); padding: 8px 0; }
+  .rot { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--primary-text-color); cursor: pointer; }
+  .rot input { width: 18px; height: 18px; accent-color: var(--primary-color); margin: 0; }
+  .stats { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+  .stats-title { font-size: 0.8rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); margin-bottom: 8px; }
+  .stats .chip b { margin-left: 2px; }
+  .stats-total { font-size: 0.85rem; color: var(--secondary-text-color); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `;
 
@@ -350,6 +370,7 @@ class TaskBoardCard extends HTMLElement {
     this._allowed = data.persons || [];
     this._langSetting = data.language || "auto";
     this._defaultDays = "default_due_days" in data ? data.default_due_days : 1;
+    this._statData = data.stats || null;
     this._updateMe();
     if (!this._editing && !this._dateTouched) {
       this._date.value = this._defaultDate();
@@ -431,9 +452,14 @@ class TaskBoardCard extends HTMLElement {
     this._category.setAttribute("list", "tb-cats"); // "list" ist schreibgeschützt, daher als Attribut
     this._catList = h("datalist", { id: "tb-cats" });
     this._notes = h("textarea", { maxLength: 500, rows: 2 });
+    this._repeat.addEventListener("change", () => this._syncRotate());
+    this._rotateBox = h("input", { type: "checkbox" });
+    this._rotateText = h("span");
+    this._rotateRow = h("label", { class: "rot", hidden: true }, this._rotateBox, this._rotateText);
     this._rowDate = h("div", { class: "row" }, this._date, this._time, this._repeat);
     this._rowMeta = h("div", { class: "row" }, this._priority, this._category, this._catList);
-    this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rowMeta, this._notes);
+    this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._notes);
+    this._stats = h("div", { class: "stats", hidden: true });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
     this._filters = h("div", { class: "row filters", hidden: true });
     this._listEl = h("div");
@@ -446,7 +472,7 @@ class TaskBoardCard extends HTMLElement {
       this._extras
     );
     this._head = h("div", { class: "head" }, this._heading, h("div", { class: "head-right" }, this._counter, this._mineBtn));
-    root.append(h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl));
+    root.append(h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl, this._stats));
 
     this._personSig = "";
     this._appliedLang = null;
@@ -489,6 +515,19 @@ class TaskBoardCard extends HTMLElement {
     this._category.hidden = !has("category");
     this._rowMeta.hidden = !(has("priority") || has("category"));
     this._notes.hidden = !has("notes");
+    this._syncRotate();
+  }
+
+  /* „Reihum“ gibt es nur mit Wiederholung und mindestens zwei ausgewählten Personen */
+  _rotateOn() {
+    return this._hasField("rotate") && this._hasField("repeat") && this._hasField("persons") &&
+      !!this._repeat.value && this._selected.size >= 2 && this._rotateBox.checked;
+  }
+
+  _syncRotate() {
+    if (!this._rotateRow) return;
+    this._rotateRow.hidden = !(this._hasField("rotate") && this._hasField("repeat") && this._hasField("persons") &&
+      !!this._repeat.value && this._selected.size >= 2);
   }
 
   _repeatLabel(rep) {
@@ -528,6 +567,7 @@ class TaskBoardCard extends HTMLElement {
     this._date.setAttribute("aria-label", t("due_date"));
     this._time.setAttribute("aria-label", t("time"));
     this._repeat.setAttribute("aria-label", t("repeat"));
+    this._rotateText.textContent = t("rotate");
     this._priority.setAttribute("aria-label", t("priority"));
     this._category.placeholder = t("category_ph");
     this._category.setAttribute("aria-label", t("category"));
@@ -588,6 +628,7 @@ class TaskBoardCard extends HTMLElement {
           this._selected.has(id) ? this._selected.delete(id) : this._selected.add(id);
           e.currentTarget.setAttribute("aria-pressed", String(this._selected.has(id)));
           this._updateHint();
+          this._syncRotate();
         });
         return chip;
       })
@@ -636,6 +677,7 @@ class TaskBoardCard extends HTMLElement {
     this._notes.value = "";
     this._fillRepeat("");
     this._fillPriority("normal");
+    this._rotateBox.checked = false;
     this._selected.clear();
     this._submit.textContent = this._t("add");
     this._cancel.hidden = true;
@@ -656,7 +698,8 @@ class TaskBoardCard extends HTMLElement {
     this._fillPriority(task.priority || "normal");
     this._category.value = task.category || "";
     this._notes.value = task.notes || "";
-    this._selected = new Set(task.assignees);
+    this._rotateBox.checked = !!(task.rotation && task.rotation.length);
+    this._selected = new Set(task.rotation && task.rotation.length ? task.rotation : task.assignees);
     this._submit.textContent = this._t("save");
     this._cancel.hidden = false;
     this._hint.hidden = true;
@@ -677,10 +720,19 @@ class TaskBoardCard extends HTMLElement {
       // Nur Felder senden, die im Formular sichtbar sind – alles andere bleibt unverändert
       const payload = { type: "task_board/update", task_id: this._editing, title: raw };
       if (has("date") || has("time")) payload.due = dueOf(this._date.value, has("time") ? this._time.value : "");
-      if (has("persons")) payload.assignees = [...this._selected];
+      const before = this._tasks.find((t) => t.id === this._editing);
+      const hadRotation = !!(before && before.rotation && before.rotation.length);
       if (has("repeat")) {
         const [unit, every] = (this._repeat.value || "").split(":");
         payload.repeat = unit ? { unit, every: Number(every) } : null;
+      }
+      if (has("persons") && (has("rotate") || !hadRotation)) {
+        // Reihum: nur die Reihenfolge senden – wer gerade dran ist, bleibt erhalten
+        if (this._rotateOn()) payload.rotation = [...this._selected];
+        else {
+          payload.assignees = [...this._selected];
+          if (has("rotate")) payload.rotation = [];
+        }
       }
       if (has("priority")) payload.priority = this._priority.value;
       if (has("category")) payload.category = this._category.value.trim();
@@ -696,6 +748,7 @@ class TaskBoardCard extends HTMLElement {
         title: p.title || raw,
         due: dueOf(date, date ? time : ""),
         assignees: [...new Set([...this._selected, ...p.persons])],
+        rotation: this._rotateOn() ? [...new Set([...this._selected, ...p.persons])] : [],
         repeat: unit && has("repeat") ? { unit, every: Number(every) } : null,
         priority: p.priority || (has("priority") ? this._priority.value : "normal"),
         category: p.category ?? (has("category") ? this._category.value.trim() : ""),
@@ -762,6 +815,10 @@ class TaskBoardCard extends HTMLElement {
     if (d.includes("persons"))
       for (const s of task.assignees.map((id) => this._hass?.states[id]).filter(Boolean))
         meta.push(this._personChip(s, this._cfg.person_display));
+    if (d.includes("persons") && task.rotation && task.rotation.length && !task.done) {
+      const names = task.rotation.map((id) => this._hass?.states[id]?.attributes.friendly_name || id);
+      meta.push(h("span", { class: "rot-tag", text: "🔄", title: this._t("rotation_tip", { names: names.join(" → ") }), "aria-label": this._t("rotation_tip", { names: names.join(" → ") }), role: "img" }));
+    }
 
     return h(
       "div",
@@ -859,6 +916,29 @@ class TaskBoardCard extends HTMLElement {
       children.push(h("div", { class: "divider", text: this._t("done") }), ...done.map((t) => this._row(t)));
     }
     this._listEl.replaceChildren(...children);
+    this._renderStats();
+  }
+
+  /* Auswertung: wer hat im gewählten Zeitraum wie viel erledigt */
+  _renderStats() {
+    if (!this._stats) return;
+    const period = ["week", "month", "year"].includes(this._cfg.stats_period) ? this._cfg.stats_period : "week";
+    const data = this._statData;
+    if (!this._cfg.show_stats || !data) { this._stats.hidden = true; return; }
+    const rows = this._persons()
+      .map((p) => ({ p, n: data.persons?.[p.entity_id]?.[period] ?? 0 }))
+      .sort((a, b) => b.n - a.n);
+    this._stats.replaceChildren(
+      h("div", { class: "stats-title", text: this._t(`stats_${period}`) }),
+      h("div", { class: "row" },
+        rows.map(({ p, n }) => {
+          const chip = this._personChip(p, this._cfg.person_display);
+          chip.append(h("b", { text: String(n) }));
+          return chip;
+        })),
+      h("div", { class: "stats-total", text: this._t("stats_total", { n: data.all?.[period] ?? 0 }) })
+    );
+    this._stats.hidden = false;
   }
 }
 
@@ -901,6 +981,8 @@ class TaskBoardCardEditor extends HTMLElement {
           { name: "show_counter", selector: { boolean: {} } },
           { name: "show_person_filter", selector: { boolean: {} } },
           { name: "show_mine_button", selector: { boolean: {} } },
+          { name: "show_stats", selector: { boolean: {} } },
+          { name: "stats_period", selector: select(o(["week", "month", "year"], "opt_period")) },
         ],
       },
       {

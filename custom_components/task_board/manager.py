@@ -43,7 +43,9 @@ _LOGGER = logging.getLogger(__name__)
 
 REPEAT_UNITS = {"day": "days", "week": "weeks", "month": "months"}
 PRIORITIES = ("low", "normal", "high")
-ACTION_KINDS = ("due", "overdue", "assigned", "snooze")  # Benachrichtigungen mit Knöpfen
+HISTORY_DAYS = 365  # so lange werden erledigte Aufgaben für die Auswertung gezählt
+HISTORY_MAX = 5000
+ACTION_KINDS = ("due", "overdue", "assigned", "snooze", "turn")  # Benachrichtigungen mit Knöpfen
 
 TASK_DEFAULTS: dict[str, Any] = {
     "title": "",
@@ -63,6 +65,7 @@ TASK_DEFAULTS: dict[str, Any] = {
     "category": "",
     "done_by": None,  # person.*, die die Aufgabe erledigt hat
     "snooze_until": None,  # ISO-Zeit einer verschobenen Erinnerung
+    "rotation": [],  # Reihum: Personen in fester Reihenfolge (nur mit Wiederholung)
 }
 
 
@@ -85,13 +88,34 @@ def _normalize(raw: dict[str, Any]) -> dict[str, Any]:
             task[key] = raw[key]
     task["title"] = str(task["title"])[:200]
     task["assignees"] = [str(a) for a in task["assignees"] if isinstance(a, str)]
+    task["rotation"] = list(dict.fromkeys(str(a) for a in task["rotation"] if isinstance(a, str)))
     task["repeat"] = _clean_repeat(task["repeat"])
     task["notes"] = str(task["notes"] or "")[:500]
     task["category"] = str(task["category"] or "").strip()[:40]
     if task["priority"] not in PRIORITIES:
         task["priority"] = "normal"
     task["created"] = task["created"] or dt_util.now().isoformat()
+    _apply_rotation(task)
     return task
+
+
+def _apply_rotation(task: dict[str, Any]) -> None:
+    """Reihum gilt nur mit Wiederholung und mindestens zwei Personen; genau eine ist gerade dran."""
+    if not task["repeat"] or len(task["rotation"]) < 2:
+        task["rotation"] = []
+        return
+    current = task["assignees"][0] if task["assignees"] else None
+    task["assignees"] = [current if current in task["rotation"] else task["rotation"][0]]
+
+
+def _next_in_rotation(task: dict[str, Any]) -> list[str]:
+    """Wer ist nach der aktuellen Person dran?"""
+    rotation = task.get("rotation") or []
+    if len(rotation) < 2:
+        return list(task["assignees"])
+    current = task["assignees"][0] if task["assignees"] else None
+    index = rotation.index(current) if current in rotation else -1
+    return [rotation[(index + 1) % len(rotation)]]
 
 
 class TaskManager:
@@ -102,6 +126,7 @@ class TaskManager:
         self.entry = entry
         self._store: Store = Store(hass, STORAGE_VERSION, DOMAIN)
         self.tasks: dict[str, dict[str, Any]] = {}
+        self.history: list[dict[str, Any]] = []  # erledigte Aufgaben: {"id", "by", "at"}
 
     # ---------- Einstellungen (live aus den Optionen) ----------
     def _opt(self, key: str, default: Any) -> Any:
@@ -144,9 +169,14 @@ class TaskManager:
         for raw in data.get("tasks", []):
             task = _normalize(raw)
             self.tasks[task["id"]] = task
+        self.history = [
+            {"id": str(h.get("id", "")), "by": h.get("by"), "at": str(h["at"])}
+            for h in data.get("history", [])
+            if isinstance(h, dict) and h.get("at")
+        ]
 
     def _data_to_save(self) -> dict[str, Any]:
-        return {"tasks": list(self.tasks.values())}
+        return {"tasks": list(self.tasks.values()), "history": self.history}
 
     @callback
     def _changed(self) -> None:
@@ -163,7 +193,28 @@ class TaskManager:
             "persons": list(self._opt(CONF_PERSONS, [])),
             "language": self._opt(CONF_LANGUAGE, DEFAULT_LANGUAGE),
             "default_due_days": DUE_OFFSETS.get(self._opt(CONF_DEFAULT_DUE, DEFAULT_DUE), 1),
+            "stats": self.stats(),
         }
+
+    # ---------- Statistik ----------
+    def stats(self) -> dict[str, Any]:
+        """Erledigte Aufgaben pro Person: letzte 7 / 30 / 365 Tage. "all" = alle zusammen."""
+        now = dt_util.now()
+        limits = {"week": now - timedelta(days=7), "month": now - timedelta(days=30), "year": now - timedelta(days=365)}
+        empty = lambda: {"week": 0, "month": 0, "year": 0}  # noqa: E731
+        persons: dict[str, dict[str, int]] = {p: empty() for p in self.person_ids()}
+        total = empty()
+        for record in self.history:
+            at = dt_util.parse_datetime(record["at"])
+            if at is None:
+                continue
+            bucket = persons.setdefault(record["by"], empty()) if record.get("by") else None
+            for period, limit in limits.items():
+                if at >= limit:
+                    total[period] += 1
+                    if bucket is not None:
+                        bucket[period] += 1
+        return {"persons": persons, "all": total}
 
     # ---------- Auswertungen (für Sensoren) ----------
     @staticmethod
@@ -187,7 +238,7 @@ class TaskManager:
 
     # ---------- CRUD ----------
     def _create(
-        self, title, due, assignees, repeat, created_by, notes="", priority="normal", category=""
+        self, title, due, assignees, repeat, created_by, notes="", priority="normal", category="", rotation=None
     ) -> dict[str, Any]:
         task = _normalize(
             {
@@ -199,6 +250,7 @@ class TaskManager:
                 "notes": notes,
                 "priority": priority,
                 "category": category,
+                "rotation": list(rotation or []),
             }
         )
         self.tasks[task["id"]] = task
@@ -206,9 +258,18 @@ class TaskManager:
 
     @callback
     def add(
-        self, title, due=None, assignees=None, repeat=None, actor=None, notes="", priority="normal", category=""
+        self,
+        title,
+        due=None,
+        assignees=None,
+        repeat=None,
+        actor=None,
+        notes="",
+        priority="normal",
+        category="",
+        rotation=None,
     ) -> dict[str, Any]:
-        task = self._create(title, due, assignees, repeat, actor, notes, priority, category)
+        task = self._create(title, due, assignees, repeat, actor, notes, priority, category, rotation)
         self._changed()
         self._notify_assigned(task, task["assignees"], actor)
         return task
@@ -219,7 +280,7 @@ class TaskManager:
         if task is None:
             return False
         before = set(task["assignees"])
-        for key in ("title", "due", "assignees", "repeat", "notes", "priority", "category"):
+        for key in ("title", "due", "assignees", "repeat", "notes", "priority", "category", "rotation"):
             if key not in fields:
                 continue
             value = fields[key]
@@ -227,6 +288,8 @@ class TaskManager:
                 value = value.strip()
             elif key == "repeat":
                 value = _clean_repeat(value)
+            elif key == "rotation":
+                value = list(dict.fromkeys(str(p) for p in value or []))
             elif key == "notes":
                 value = str(value or "")[:500]
             elif key == "category":
@@ -238,6 +301,10 @@ class TaskManager:
                 if key in ("due", "assignees"):  # Erinnerungen neu planen
                     task["notified"] = task["notified_due"] = False
                     task["last_overdue"] = task["snooze_until"] = None
+        _apply_rotation(task)
+        if set(task["assignees"]) != before:  # Erinnerungen für den neuen Zuständigen neu planen
+            task["notified"] = task["notified_due"] = False
+            task["last_overdue"] = task["snooze_until"] = None
         added = [p for p in task["assignees"] if p not in before]
         self._changed()
         if added:
@@ -256,22 +323,30 @@ class TaskManager:
             task["done_at"] = dt_util.now().isoformat()
             task["done_by"] = actor
             task["snooze_until"] = None
+            self.history.append(
+                {"id": task["id"], "by": actor or (task["assignees"][0] if len(task["assignees"]) == 1 else None), "at": task["done_at"]}
+            )
+            follow_up = None
             if task["repeat"] and not task["next_id"]:
                 follow_up = self._create(
                     task["title"],
                     self._next_due(task),
-                    task["assignees"],
+                    _next_in_rotation(task),
                     task["repeat"],
                     task["created_by"],
                     task["notes"],
                     task["priority"],
                     task["category"],
+                    task["rotation"],
                 )
                 task["next_id"] = follow_up["id"]
             self._notify_done(task, actor)
+            if follow_up and follow_up["rotation"]:  # Reihum: die nächste Person informieren
+                self._notify_turn(follow_up, actor)
             self.hass.async_create_task(self._async_clear(task))  # alte Meldungen vom Handy entfernen
         else:
             task["done_at"] = task["done_by"] = None
+            self.history = [h for h in self.history if h["id"] != task_id]
             follow_up = self.tasks.get(task["next_id"] or "")
             if follow_up and not follow_up["done"]:
                 del self.tasks[follow_up["id"]]
@@ -319,7 +394,8 @@ class TaskManager:
             if not service:
                 continue
             others = [self.person_name(p) or p for p in task["assignees"] if p != person_id]
-            title, text = build_notification(lang, kind, task, others=others, **ctx)
+            names = {p: self.person_name(p) or p for p in task.get("rotation", [])}
+            title, text = build_notification(lang, kind, task, others=others, rotation_names=names, **ctx)
             data: dict[str, Any] = {"tag": f"{DOMAIN}_{task['id']}"}
             if service.startswith("mobile_app_"):
                 data.update(
@@ -358,6 +434,14 @@ class TaskManager:
         self.hass.async_create_task(
             self._async_notify(recipients, task, "assigned", who=self.person_name(actor))
         )
+
+    def _notify_turn(self, task, actor) -> None:
+        """Reihum: der nächsten Person Bescheid geben (nicht, wenn sie die Runde selbst erledigt hat)."""
+        recipients = [p for p in task["assignees"] if p != actor]
+        if recipients:
+            self.hass.async_create_task(
+                self._async_notify(recipients, task, "turn", who=self.person_name(actor))
+            )
 
     def _notify_done(self, task, actor) -> None:
         creator = task.get("created_by")
@@ -449,6 +533,13 @@ class TaskManager:
             if task["done"] and done_at and done_at <= cutoff:
                 del self.tasks[task_id]
                 changed = True
+
+        # 1a) Alte Einträge der Auswertung entfernen
+        keep_after = (now - timedelta(days=HISTORY_DAYS)).isoformat()
+        pruned = [h for h in self.history if h["at"] >= keep_after][-HISTORY_MAX:]
+        if len(pruned) != len(self.history):
+            self.history = pruned
+            changed = True
 
         # 1b) Verschobene Erinnerungen („Morgen erinnern“)
         for task in list(self.tasks.values()):

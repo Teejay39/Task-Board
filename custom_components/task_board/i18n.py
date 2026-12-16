@@ -32,6 +32,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "done_anon_body": "Gut gemacht! 🎉",
         "snooze_title": "🔔 Erinnerung: {title}",
         "snooze_body": "Du wolltest erinnert werden. Los geht’s! 💪",
+        "turn_title": "🔄 Du bist dran: {title}",
+        "turn_body": "Diesmal bist du an der Reihe. Los geht’s! 💪",
+        "turn_who_body": "{who} hat die letzte Runde erledigt – jetzt bist du dran! 💪",
+        "line_rotation": "🔄 Reihum: {names}",
         "act_done": "✅ Erledigt",
         "act_snooze": "⏰ Morgen erinnern",
         "line_priority": "❗ Hohe Priorität",
@@ -70,6 +74,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "done_anon_body": "Nicely done! 🎉",
         "snooze_title": "🔔 Reminder: {title}",
         "snooze_body": "You asked to be reminded. Let’s go! 💪",
+        "turn_title": "🔄 Your turn: {title}",
+        "turn_body": "It’s your turn this time. Let’s go! 💪",
+        "turn_who_body": "{who} finished the last round – now it’s your turn! 💪",
+        "line_rotation": "🔄 In turns: {names}",
         "act_done": "✅ Done",
         "act_snooze": "⏰ Remind tomorrow",
         "line_priority": "❗ High priority",
@@ -140,8 +148,9 @@ def build_notification(
     who: str | None = None,
     others: list[str] | None = None,
     days: int = 0,
+    rotation_names: dict[str, str] | None = None,
 ) -> tuple[str, str]:
-    """Titel und Text einer Benachrichtigung. kind: due | overdue | assigned | snooze | done."""
+    """Titel und Text einer Benachrichtigung. kind: due | overdue | assigned | snooze | turn | done."""
     title = task["title"]
     due_date = None
     time_part = ""
@@ -178,10 +187,18 @@ def build_notification(
         lines.append(title)
         if date_text:
             lines.append(_t(lang, "line_due", date=date_text, time=time_part))
+    elif kind == "turn":
+        heading = _t(lang, "turn_title", title=title)
+        lines.append(_t(lang, "turn_who_body", who=who) if who else _t(lang, "turn_body"))
+        if date_text:
+            lines.append(_t(lang, "line_due", date=date_text, time=time_part))
     else:  # done
         heading = _t(lang, "done_title", title=title)
         lines.append(_t(lang, "done_body", who=who) if who else _t(lang, "done_anon_body"))
 
+    if task.get("rotation") and kind != "done":
+        names = [rotation_names.get(p, p) for p in task["rotation"]] if rotation_names else task["rotation"]
+        lines.append(_t(lang, "line_rotation", names=" → ".join(names)))
     if others and kind != "done":
         lines.append(_t(lang, "line_others", names=_names(lang, others)))
     if task.get("repeat") and kind != "done":

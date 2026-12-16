@@ -27,7 +27,7 @@ STORAGE_VERSION = 1
 SIGNAL_UPDATED = f"{DOMAIN}_updated"
 EVENT_REMINDER = f"{DOMAIN}_reminder"
 
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "todo", "calendar"]
 
-FRONTEND_VERSION = "0.4.0"
+FRONTEND_VERSION = "0.5.0"
 CARD_URL = "/task_board_static/task-board-card.js"

@@ -79,6 +79,7 @@ def ws_subscribe(hass, connection, msg):
         vol.Optional("notes", default=""): NOTES,
         vol.Optional("priority", default="normal"): PRIORITY,
         vol.Optional("category", default=""): CATEGORY,
+        vol.Optional("rotation", default=[]): [cv.entity_id],
     }
 )
 @callback
@@ -92,6 +93,7 @@ def ws_add(hass, connection, msg):
         msg["notes"],
         msg["priority"],
         msg["category"],
+        msg["rotation"],
     )
     connection.send_result(msg["id"], {"id": task["id"]})
 
@@ -107,11 +109,12 @@ def ws_add(hass, connection, msg):
         vol.Optional("notes"): NOTES,
         vol.Optional("priority"): PRIORITY,
         vol.Optional("category"): CATEGORY,
+        vol.Optional("rotation"): [cv.entity_id],
     }
 )
 @callback
 def ws_update(hass, connection, msg):
-    keys = ("title", "due", "assignees", "repeat", "notes", "priority", "category")
+    keys = ("title", "due", "assignees", "repeat", "notes", "priority", "category", "rotation")
     fields = {k: msg[k] for k in keys if k in msg}
     if _manager(hass).update(msg["task_id"], actor=_actor(hass, connection), **fields):
         connection.send_result(msg["id"])
@@ -182,6 +185,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data.get("notes", ""),
             call.data.get("priority", "normal"),
             call.data.get("category", ""),
+            call.data.get("assignees", []) if call.data.get("rotate") else [],
         )
 
     async def handle_complete_task(call: ServiceCall) -> None:
@@ -211,6 +215,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 vol.Optional("notes", default=""): NOTES,
                 vol.Optional("priority", default="normal"): PRIORITY,
                 vol.Optional("category", default=""): CATEGORY,
+                vol.Optional("rotate", default=False): cv.boolean,
             }
         ),
     )

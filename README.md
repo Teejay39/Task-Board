@@ -12,6 +12,10 @@ The card and the notifications are available in **English and German**.
 - **Compact card:** the form is collapsed by default, the list is grouped by due date
 - **Quick entry:** `Laundry tomorrow 18:00 @Julia #Household !`
 - **Repeating tasks:** daily, weekly, every 2 weeks or monthly. Completing a task creates the next one.
+- **In turns:** a repeating task passes to the next person every round (trash, dishes, ...) and tells them it's their turn
+- **Statistics:** who completed how much in the last 7 days, 30 days or 12 months, in the card and as sensors
+- **To-do list and calendar:** all tasks also appear as a Home Assistant to-do list and calendar
+  (voice assistants, other to-do cards, calendar card)
 - Tick a task to move it, greyed out, below a divider. It is removed automatically after **3 days** (configurable)
 - **Reminders** for the assigned people, **1 day before** the due date (configurable), optionally also on the due date
   and daily while a task is overdue
@@ -74,8 +78,10 @@ show_person_filter: true
 | `show_person_filter` | `false` | Row of people to filter the list |
 | `show_mine_button` | `true` | "Only mine" switch (needs a person linked to your login) |
 | `form_style` | `collapsed` | `collapsed` (title only, arrow opens the rest) or `expanded` |
-| `form_fields` | all | Any of `date`, `time`, `repeat`, `quick_dates`, `persons`, `priority`, `category`, `notes`. An empty list leaves only the title |
+| `form_fields` | all | Any of `date`, `time`, `repeat`, `rotate`, `quick_dates`, `persons`, `priority`, `category`, `notes`. An empty list leaves only the title |
 | `quick_add` | `true` | Recognise dates, people and more in the title |
+| `show_stats` | `false` | Show who completed how much below the list |
+| `stats_period` | `week` | Period of the statistics: `week` (7 days), `month` (30 days) or `year` (12 months) |
 
 ### Quick entry
 
@@ -113,6 +119,25 @@ because dates are only recognised at the end.
 Notifications that tell you who did something need your login to be linked to a person
 (Settings → People → the person → allow login).
 
+## Doing tasks in turns
+
+Choose a repeat interval, select **two or more people** and tick **In turns**. Only one person is responsible at a time.
+When they complete the task, the next one is created for the next person in the list, who gets a "your turn" message.
+The 🔄 symbol next to a task shows the order when you hover over it. When you edit the task, the order is the order in which
+the people were selected. The same works from automations with `rotate: true` (the `assignees` are the order).
+
+## To-do list and calendar
+
+Task Board adds two entities:
+
+- **To-do list** `todo.task_board_tasks`: title, due date (with or without time), description (= notes) and done state.
+  Adding or ticking items there works the same as in the card, including repeating tasks. Handy for voice assistants:
+  "Add milk to the Task Board list".
+- **Calendar** `calendar.task_board_tasks`: open tasks with a due date as all-day events, or as 30 minute events if they have a time.
+  Read-only, add tasks through the card or the to-do list.
+
+The entity IDs depend on your language (for example `todo.task_board_tasks` in English); check **Settings → Devices & services → Task Board**.
+
 ## Notification buttons
 
 Reminders, new tasks and overdue messages sent to a phone with the Companion app carry two buttons:
@@ -126,12 +151,13 @@ The buttons are shown by the Android Companion app. Other notification services 
 | Open tasks | Number of open tasks |
 | Overdue tasks | Number of open tasks whose due date has passed |
 | Open tasks (Person) | One sensor per person |
+| Completed (7 days) | Tasks completed in the last 7 days, in total and per person. Attributes `last_30_days` and `last_365_days` |
 
-Each sensor lists up to 20 tasks in the `tasks` attribute.
+The sensors for open and overdue tasks list up to 20 tasks in the `tasks` attribute.
 
 ## Automations
 
-- Service `task_board.add_task` creates a task (`title`, `due`, `assignees`, `repeat_unit`, `repeat_every`, `notes`, `priority`, `category`).
+- Service `task_board.add_task` creates a task (`title`, `due`, `assignees`, `repeat_unit`, `repeat_every`, `notes`, `priority`, `category`, `rotate`).
 - Service `task_board.complete_task` completes a task by `task_id` or by `title`.
 - Every reminder also fires the event `task_board_reminder` with `task_id`, `title`, `due`, `assignees` and `kind` (`reminder`, `overdue` or `snooze`).
 

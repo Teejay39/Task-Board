@@ -76,6 +76,22 @@
       },
       "person_open": {
         "name": "Open tasks ({person})"
+      },
+      "done": {
+        "name": "Completed (7 days)"
+      },
+      "done_person": {
+        "name": "Completed, 7 days ({person})"
+      }
+    },
+    "todo": {
+      "tasks": {
+        "name": "Tasks"
+      }
+    },
+    "calendar": {
+      "tasks": {
+        "name": "Tasks"
       }
     }
   },
@@ -115,6 +131,10 @@
         "category": {
           "name": "Category",
           "description": "e.g. Household or Garden."
+        },
+        "rotate": {
+          "name": "In turns",
+          "description": "Passes to the next person with every repetition. People take turns in the order of the assignees; needs at least two people and a repetition."
         }
       }
     },

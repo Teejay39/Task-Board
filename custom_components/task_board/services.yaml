@@ -43,6 +43,10 @@ add_task:
     category:
       selector:
         text:
+    rotate:
+      default: false
+      selector:
+        boolean:
 complete_task:
   fields:
     task_id:
