@@ -27,7 +27,9 @@ const loadLanguage = async (lang) => {
 const usableLang = (lang) => (TR[lang] ? lang : TR[lang.split("-")[0]] ? lang.split("-")[0] : "en");
 
 const ALL_DETAILS = ["due", "repeat", "persons", "category", "notes", "list"];
-const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons", "priority", "category", "list", "notes"];
+const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons", "priority", "list", "category", "notes"];
+/* Kategorien sind eine Unterteilung innerhalb einer Liste und standardmäßig nicht im Formular (per form_fields einschaltbar) */
+const DEFAULT_FIELDS = ALL_FIELDS.filter((f) => f !== "category");
 const DEFAULTS = {
   language: "auto",
   list: "",
@@ -44,7 +46,7 @@ const DEFAULTS = {
   stats_period: "week",
   details: ALL_DETAILS,
   form_style: "collapsed",
-  form_fields: ALL_FIELDS,
+  form_fields: DEFAULT_FIELDS,
   quick_add: true,
 };
 
@@ -195,6 +197,8 @@ const STYLE = `
     color: var(--primary-text-color); background: none;
   }
   .chip.q, .chip.mine, .chip.cat, .chip.name { padding: 4px 12px; }
+  .sub { padding-left: 12px; border-left: 2px solid var(--divider-color); margin-left: 4px; }
+  select.prio-select { flex: 0 1 240px; }
   button.chip { min-height: 32px; }
   .chip.avatar-only { padding: 3px; }
   button.chip[aria-pressed=true] { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
@@ -449,12 +453,15 @@ class TaskBoardCard extends HTMLElement {
     this._rotateText = h("span");
     this._rotateRow = h("label", { class: "rot", hidden: true }, this._rotateBox, this._rotateText);
     this._rowDate = h("div", { class: "row" }, this._date, this._time, this._repeat);
-    this._listInput = h("input", { type: "text", maxLength: 40, autocomplete: "off", oninput: () => this._updateListHint() });
+    this._listInput = h("input", { type: "text", maxLength: 40, autocomplete: "off", oninput: () => { this._updateListHint(); this._renderCategories(); } });
     this._listInput.setAttribute("list", "tb-lists");
     this._listOptions = h("datalist", { id: "tb-lists" });
     this._listHint = h("div", { class: "hint", hidden: true, "aria-live": "polite" });
-    this._rowMeta = h("div", { class: "row" }, this._priority, this._category, this._listInput, this._listOptions, this._catList);
-    this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._listHint, this._notes);
+    this._priority.classList.add("prio-select");
+    this._rowMeta = h("div", { class: "row" }, this._priority);
+    this._rowList = h("div", { class: "row" }, this._listInput, this._listOptions);
+    this._rowCat = h("div", { class: "row sub" }, this._category, this._catList); // Unterebene der Liste
+    this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._rowList, this._listHint, this._rowCat, this._notes);
     this._stats = h("div", { class: "stats", hidden: true });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
     this._filters = h("div", { class: "row filters", hidden: true });
@@ -513,9 +520,12 @@ class TaskBoardCard extends HTMLElement {
     this._chips.hidden = !has("persons") || !this._chips.childNodes.length;
     this._priority.hidden = !has("priority");
     this._category.hidden = !has("category");
+    this._rowCat.hidden = !has("category");
     this._listInput.hidden = !this._canPickList();
-    this._rowMeta.hidden = !(has("priority") || has("category") || !this._listInput.hidden);
+    this._rowList.hidden = this._listInput.hidden;
+    this._rowMeta.hidden = !has("priority");
     this._updateListHint();
+    this._renderCategories();
     this._notes.hidden = !has("notes");
     this._syncRotate();
   }
@@ -614,9 +624,21 @@ class TaskBoardCard extends HTMLElement {
     this._renderList();
   }
 
+  /* Welche Liste ist im Formular gewählt? null = egal (Feld nicht sichtbar) */
+  _formListId() {
+    const scope = this._scope();
+    if (scope) return scope.id || "\u0000new";
+    if (!this._canPickList()) return null;
+    const text = this._listInput.value.trim();
+    return text ? this._findList(text) || "\u0000new" : "general"; // "\u0000new" = Liste gibt es noch nicht
+  }
+
+  /* Kategorie-Vorschläge: nur die der gewählten Liste (eine neue Liste hat noch keine) */
   _renderCategories() {
     if (!this._catList) return;
-    const cats = [...new Set(this._tasks.map((t) => t.category).filter(Boolean))].sort();
+    const list = this._formListId();
+    const tasks = list === null ? this._tasks : this._tasks.filter((t) => (t.list || "general") === list);
+    const cats = [...new Set(tasks.map((t) => t.category).filter(Boolean))].sort();
     this._catList.replaceChildren(...cats.map((c) => h("option", { value: c })));
   }
 

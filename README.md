@@ -90,7 +90,7 @@ show_person_filter: true
 | `show_person_filter` | `false` | Row of people to filter the list |
 | `show_mine_button` | `true` | "Only mine" switch (needs a person linked to your login) |
 | `form_style` | `collapsed` | `collapsed` (title only, arrow opens the rest) or `expanded` |
-| `form_fields` | all | Any of `date`, `time`, `repeat`, `rotate`, `quick_dates`, `persons`, `priority`, `category`, `list`, `notes`. An empty list leaves only the title |
+| `form_fields` | all except `category` | Any of `date`, `time`, `repeat`, `rotate`, `quick_dates`, `persons`, `priority`, `category`, `list`, `notes`. An empty list leaves only the title. Add `category` to show the category field (a sub-level below the list, suggesting the categories of the chosen list). `#Category` in the quick entry always works |
 | `quick_add` | `true` | Recognise dates, people and more in the title |
 | `show_stats` | `false` | Show who completed how much below the list |
 | `stats_period` | `week` | Period of the statistics: `week` (7 days), `month` (30 days) or `year` (12 months) |
