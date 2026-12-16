@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -18,6 +20,7 @@ from .const import (
     CONF_DEFAULT_DUE,
     CONF_LANGUAGE,
     CONF_LEAD_DAYS,
+    CONF_LISTS,
     CONF_NOTIFY,
     CONF_NOTIFY_ASSIGN,
     CONF_NOTIFY_DONE,
@@ -29,6 +32,7 @@ from .const import (
     DEFAULT_DUE,
     DEFAULT_LANGUAGE,
     DEFAULT_LEAD_DAYS,
+    DEFAULT_LIST,
     DEFAULT_REMINDER_TIME,
     DEFAULT_RETENTION_DAYS,
     DOMAIN,
@@ -37,7 +41,7 @@ from .const import (
     SIGNAL_UPDATED,
     STORAGE_VERSION,
 )
-from .i18n import action_labels, build_notification, resolve_language
+from .i18n import action_labels, build_notification, general_list_name, resolve_language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,7 +70,17 @@ TASK_DEFAULTS: dict[str, Any] = {
     "done_by": None,  # person.*, die die Aufgabe erledigt hat
     "snooze_until": None,  # ISO-Zeit einer verschobenen Erinnerung
     "rotation": [],  # Reihum: Personen in fester Reihenfolge (nur mit Wiederholung)
+    "list": DEFAULT_LIST,  # id der Liste (siehe TaskManager.list_defs)
 }
+
+
+def slugify(name: str) -> str:
+    """Stabile Listen-ID aus dem Namen („Küche & Bad“ -> „kueche_bad“)."""
+    text = str(name).strip().casefold()
+    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(src, dst)
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", text).strip("_") or "list"
 
 
 def _clean_repeat(value: Any) -> dict[str, Any] | None:
@@ -92,6 +106,7 @@ def _normalize(raw: dict[str, Any]) -> dict[str, Any]:
     task["repeat"] = _clean_repeat(task["repeat"])
     task["notes"] = str(task["notes"] or "")[:500]
     task["category"] = str(task["category"] or "").strip()[:40]
+    task["list"] = str(task["list"] or DEFAULT_LIST)
     if task["priority"] not in PRIORITIES:
         task["priority"] = "normal"
     task["created"] = task["created"] or dt_util.now().isoformat()
@@ -162,6 +177,35 @@ class TaskManager:
         state = self.hass.states.get(person_id)
         return state.name if state else person_id
 
+    # ---------- Listen ----------
+    def list_defs(self) -> list[dict[str, str]]:
+        """Alle Listen: zuerst die Standardliste, dann die in den Einstellungen angelegten."""
+        general = general_list_name(self.language)
+        defs = [{"id": DEFAULT_LIST, "name": general}]
+        seen = {DEFAULT_LIST, slugify(general)}  # „Allgemein“/„General“ gibt es schon
+        for name in self._opt(CONF_LISTS, []) or []:
+            name = str(name).strip()
+            list_id = slugify(name) if name else ""
+            if list_id and list_id not in seen:
+                seen.add(list_id)
+                defs.append({"id": list_id, "name": name[:40]})
+        return defs
+
+    def resolve_list(self, value: Any) -> str:
+        """ID oder Name einer Liste -> ID. Unbekanntes ergibt die Standardliste."""
+        text = str(value or "").strip()
+        for item in self.list_defs():
+            if text in (item["id"], item["name"]) or text.casefold() == item["name"].casefold():
+                return item["id"]
+        return DEFAULT_LIST
+
+    def list_of(self, task: dict[str, Any]) -> str:
+        """Liste der Aufgabe (gelöschte Listen -> Standardliste)."""
+        return task["list"] if task["list"] in {i["id"] for i in self.list_defs()} else DEFAULT_LIST
+
+    def list_name(self, list_id: str) -> str:
+        return next((i["name"] for i in self.list_defs() if i["id"] == list_id), list_id)
+
     # ---------- Laden / Speichern ----------
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -188,7 +232,8 @@ class TaskManager:
 
     def snapshot(self) -> dict[str, Any]:
         return {
-            "tasks": list(self.tasks.values()),
+            "tasks": [{**t, "list": self.list_of(t)} for t in self.tasks.values()],
+            "lists": self.list_defs(),
             "retention_days": self.retention_days,
             "persons": list(self._opt(CONF_PERSONS, [])),
             "language": self._opt(CONF_LANGUAGE, DEFAULT_LANGUAGE),
@@ -228,6 +273,9 @@ class TaskManager:
             if not t["done"] and (person_id is None or person_id in t["assignees"])
         ]
 
+    def tasks_of_list(self, list_id: str) -> list[dict[str, Any]]:
+        return [t for t in self.tasks.values() if self.list_of(t) == list_id]
+
     def overdue_tasks(self, person_id: str | None = None) -> list[dict[str, Any]]:
         today = dt_util.now().date()
         return [
@@ -238,7 +286,17 @@ class TaskManager:
 
     # ---------- CRUD ----------
     def _create(
-        self, title, due, assignees, repeat, created_by, notes="", priority="normal", category="", rotation=None
+        self,
+        title,
+        due,
+        assignees,
+        repeat,
+        created_by,
+        notes="",
+        priority="normal",
+        category="",
+        rotation=None,
+        list_id=None,
     ) -> dict[str, Any]:
         task = _normalize(
             {
@@ -251,6 +309,7 @@ class TaskManager:
                 "priority": priority,
                 "category": category,
                 "rotation": list(rotation or []),
+                "list": self.resolve_list(list_id),
             }
         )
         self.tasks[task["id"]] = task
@@ -268,8 +327,9 @@ class TaskManager:
         priority="normal",
         category="",
         rotation=None,
+        list_id=None,
     ) -> dict[str, Any]:
-        task = self._create(title, due, assignees, repeat, actor, notes, priority, category, rotation)
+        task = self._create(title, due, assignees, repeat, actor, notes, priority, category, rotation, list_id)
         self._changed()
         self._notify_assigned(task, task["assignees"], actor)
         return task
@@ -280,7 +340,7 @@ class TaskManager:
         if task is None:
             return False
         before = set(task["assignees"])
-        for key in ("title", "due", "assignees", "repeat", "notes", "priority", "category", "rotation"):
+        for key in ("title", "due", "assignees", "repeat", "notes", "priority", "category", "rotation", "list"):
             if key not in fields:
                 continue
             value = fields[key]
@@ -290,6 +350,8 @@ class TaskManager:
                 value = _clean_repeat(value)
             elif key == "rotation":
                 value = list(dict.fromkeys(str(p) for p in value or []))
+            elif key == "list":
+                value = self.resolve_list(value)
             elif key == "notes":
                 value = str(value or "")[:500]
             elif key == "category":
@@ -338,6 +400,7 @@ class TaskManager:
                     task["priority"],
                     task["category"],
                     task["rotation"],
+                    task["list"],
                 )
                 task["next_id"] = follow_up["id"]
             self._notify_done(task, actor)
@@ -395,7 +458,11 @@ class TaskManager:
                 continue
             others = [self.person_name(p) or p for p in task["assignees"] if p != person_id]
             names = {p: self.person_name(p) or p for p in task.get("rotation", [])}
-            title, text = build_notification(lang, kind, task, others=others, rotation_names=names, **ctx)
+            list_id = self.list_of(task)
+            list_name = self.list_name(list_id) if list_id != DEFAULT_LIST else None
+            title, text = build_notification(
+                lang, kind, task, others=others, rotation_names=names, list_name=list_name, **ctx
+            )
             data: dict[str, Any] = {"tag": f"{DOMAIN}_{task['id']}"}
             if service.startswith("mobile_app_"):
                 data.update(

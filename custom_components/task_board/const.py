@@ -13,7 +13,9 @@ CONF_NOTIFY_DONE = "notify_on_done"
 CONF_DEFAULT_DUE = "default_due"
 CONF_PERSONS = "persons"
 CONF_NOTIFY = "notify_targets"
+CONF_LISTS = "lists"
 
+DEFAULT_LIST = "general"  # immer vorhandene Standardliste
 DEFAULT_LANGUAGE = "auto"
 DEFAULT_RETENTION_DAYS = 3
 DEFAULT_LEAD_DAYS = 1
@@ -29,5 +31,6 @@ EVENT_REMINDER = f"{DOMAIN}_reminder"
 
 PLATFORMS = ["sensor", "todo", "calendar"]
 
-FRONTEND_VERSION = "0.5.1"
+FRONTEND_VERSION = "0.6.0"
 CARD_URL = "/task_board_static/task-board-card.js"
+TEXTS_URL = "/task_board_static/translations"

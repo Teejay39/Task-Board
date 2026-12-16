@@ -1,101 +1,36 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
-/* ===================== Texte (Deutsch / Englisch) =====================
-   Neue Sprache hinzufügen: Block kopieren, Sprachkürzel ändern, übersetzen. */
-const I18N = {
-  de: {
-    title: "Aufgaben", placeholder: "Neue Aufgabe", add: "Hinzufügen", save: "Speichern", cancel: "Abbrechen",
-    more: "Weitere Optionen", less: "Weniger Optionen",
-    due_date: "Fällig am", time: "Uhrzeit", today: "Heute", tomorrow: "Morgen", in_week: "In 1 Woche",
-    repeat: "Wiederholen", repeat_none: "Nicht wiederholen", repeat_day: "Täglich", repeat_week: "Wöchentlich",
-    repeat_week2: "Alle 2 Wochen", repeat_month: "Monatlich",
-    repeat_every_day: "Alle {n} Tage", repeat_every_week: "Alle {n} Wochen", repeat_every_month: "Alle {n} Monate",
-    priority: "Priorität", prio_low: "Niedrige Priorität", prio_normal: "Normale Priorität", prio_high: "Hohe Priorität",
-    category: "Kategorie", category_ph: "Kategorie (z. B. Haushalt)", notes: "Notiz", notes_ph: "Notiz hinzufügen …",
-    only_mine: "Nur meine", counter: "{n} offen",
-    rotate: "Reihum (nach jeder Runde ist die nächste Person dran)", rotation_tip: "Reihum: {names}",
-    stats_week: "Erledigt in den letzten 7 Tagen", stats_month: "Erledigt in den letzten 30 Tagen", stats_year: "Erledigt in den letzten 12 Monaten",
-    stats_total: "Zusammen: {n}",
-    group_overdue: "Überfällig", group_today: "Heute", group_tomorrow: "Morgen", group_week: "Diese Woche",
-    group_later: "Später", group_nodate: "Ohne Datum", group_nocat: "Ohne Kategorie", group_unassigned: "Nicht zugewiesen",
-    empty: "Nichts zu tun.", empty_filtered: "Keine passenden Aufgaben.", done: "Erledigt",
-    due_today: "Heute fällig", due_tomorrow: "Morgen fällig ({date})", due_in: "In {n} Tagen ({date})",
-    overdue_1: "Seit gestern überfällig ({date})", overdue_n: "Seit {n} Tagen überfällig ({date})",
-    removed_today: "Wird heute entfernt", removed_in: "Wird in {n} Tagen entfernt",
-    edit: "Bearbeiten", delete: "Löschen", deleted: "„{title}“ gelöscht", undo: "Rückgängig",
-    mark_done: "„{title}“ als erledigt markieren", mark_open: "„{title}“ wieder öffnen",
-    hint_prefix: "Erkannt:",
-    /* Karten-Editor */
-    ed_sec_general: "Allgemein", ed_sec_display: "Darstellung", ed_sec_form: "Eingabeformular",
-    ed_title: "Titel (leer lassen für Standard)", ed_persons: "Personen zur Auswahl (leer = Einstellung der Integration)",
-    ed_language: "Sprache", ed_group_by: "Liste gruppieren nach", ed_density: "Abstände",
-    ed_person_display: "Personen in der Liste anzeigen als", ed_picker_display: "Personen im Formular anzeigen als",
-    ed_show_completed: "Erledigte Aufgaben anzeigen", ed_show_counter: "Anzahl offener Aufgaben anzeigen",
-    ed_show_person_filter: "Filter nach Person anzeigen", ed_show_mine_button: "Schalter „Nur meine“ anzeigen",
-    ed_details: "Angezeigte Angaben pro Aufgabe", ed_form_style: "Formular", ed_form_fields: "Felder im Formular",
-    ed_quick_add: "Schnelleingabe (z. B. „Müll morgen @Julia !“)",
-    ed_show_stats: "Auswertung anzeigen (wer wie viel erledigt hat)", ed_stats_period: "Zeitraum der Auswertung",
-    opt_period_week: "7 Tage", opt_period_month: "30 Tage", opt_period_year: "12 Monate",
-    opt_auto: "Automatisch (wie Home Assistant)",
-    opt_group_none: "Nicht gruppieren", opt_group_date: "Fälligkeit", opt_group_person: "Person", opt_group_category: "Kategorie",
-    opt_density_comfortable: "Normal", opt_density_compact: "Kompakt",
-    opt_pd_both: "Bild und Name", opt_pd_avatar: "Nur Bild", opt_pd_name: "Nur Name",
-    opt_form_collapsed: "Eingeklappt (nur Titel)", opt_form_expanded: "Immer ausgeklappt",
-    opt_detail_due: "Fälligkeit", opt_detail_repeat: "Wiederholung", opt_detail_persons: "Personen",
-    opt_detail_category: "Kategorie", opt_detail_notes: "Notiz",
-    opt_field_date: "Datum", opt_field_time: "Uhrzeit", opt_field_repeat: "Wiederholung", opt_field_quick_dates: "Schnellauswahl Datum",
-    opt_field_persons: "Personen", opt_field_priority: "Priorität", opt_field_category: "Kategorie", opt_field_notes: "Notiz",
-    opt_field_rotate: "Reihum",
-  },
-  en: {
-    title: "Tasks", placeholder: "New task", add: "Add", save: "Save", cancel: "Cancel",
-    more: "More options", less: "Fewer options",
-    due_date: "Due date", time: "Time", today: "Today", tomorrow: "Tomorrow", in_week: "In 1 week",
-    repeat: "Repeat", repeat_none: "Don't repeat", repeat_day: "Daily", repeat_week: "Weekly",
-    repeat_week2: "Every 2 weeks", repeat_month: "Monthly",
-    repeat_every_day: "Every {n} days", repeat_every_week: "Every {n} weeks", repeat_every_month: "Every {n} months",
-    priority: "Priority", prio_low: "Low priority", prio_normal: "Normal priority", prio_high: "High priority",
-    category: "Category", category_ph: "Category (e.g. Household)", notes: "Notes", notes_ph: "Add a note …",
-    only_mine: "Only mine", counter: "{n} open",
-    rotate: "In turns (the next person is up after each round)", rotation_tip: "In turns: {names}",
-    stats_week: "Completed in the last 7 days", stats_month: "Completed in the last 30 days", stats_year: "Completed in the last 12 months",
-    stats_total: "Together: {n}",
-    group_overdue: "Overdue", group_today: "Today", group_tomorrow: "Tomorrow", group_week: "This week",
-    group_later: "Later", group_nodate: "No date", group_nocat: "No category", group_unassigned: "Unassigned",
-    empty: "Nothing to do.", empty_filtered: "No matching tasks.", done: "Done",
-    due_today: "Due today", due_tomorrow: "Due tomorrow ({date})", due_in: "In {n} days ({date})",
-    overdue_1: "Overdue since yesterday ({date})", overdue_n: "Overdue for {n} days ({date})",
-    removed_today: "Removed today", removed_in: "Removed in {n} days",
-    edit: "Edit", delete: "Delete", deleted: "“{title}” deleted", undo: "Undo",
-    mark_done: "Mark “{title}” as done", mark_open: "Reopen “{title}”",
-    hint_prefix: "Detected:",
-    ed_sec_general: "General", ed_sec_display: "Appearance", ed_sec_form: "Input form",
-    ed_title: "Title (leave empty for default)", ed_persons: "People to choose from (empty = integration setting)",
-    ed_language: "Language", ed_group_by: "Group the list by", ed_density: "Spacing",
-    ed_person_display: "Show people in the list as", ed_picker_display: "Show people in the form as",
-    ed_show_completed: "Show completed tasks", ed_show_counter: "Show number of open tasks",
-    ed_show_person_filter: "Show filter by person", ed_show_mine_button: "Show “Only mine” switch",
-    ed_details: "Details shown per task", ed_form_style: "Form", ed_form_fields: "Fields in the form",
-    ed_quick_add: "Quick entry (e.g. “Trash tomorrow @Julia !”)",
-    ed_show_stats: "Show statistics (who completed how much)", ed_stats_period: "Statistics period",
-    opt_period_week: "7 days", opt_period_month: "30 days", opt_period_year: "12 months",
-    opt_auto: "Automatic (same as Home Assistant)",
-    opt_group_none: "Don't group", opt_group_date: "Due date", opt_group_person: "Person", opt_group_category: "Category",
-    opt_density_comfortable: "Normal", opt_density_compact: "Compact",
-    opt_pd_both: "Picture and name", opt_pd_avatar: "Picture only", opt_pd_name: "Name only",
-    opt_form_collapsed: "Collapsed (title only)", opt_form_expanded: "Always expanded",
-    opt_detail_due: "Due date", opt_detail_repeat: "Repeat", opt_detail_persons: "People",
-    opt_detail_category: "Category", opt_detail_notes: "Notes",
-    opt_field_date: "Date", opt_field_time: "Time", opt_field_repeat: "Repeat", opt_field_quick_dates: "Quick date buttons",
-    opt_field_persons: "People", opt_field_priority: "Priority", opt_field_category: "Category", opt_field_notes: "Notes",
-    opt_field_rotate: "In turns",
-  },
+/* ===================== Texte =====================
+   Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
+   Neue Sprache: Datei kopieren, übersetzen, fertig – siehe CONTRIBUTING.md. */
+const TEXTS_URL = "/task_board_static/translations";
+const TR = {}; // Sprache -> Texte (null = keine Datei dazu)
+const TR_LOADING = {};
+const loadTexts = (lang) => {
+  if (!(lang in TR_LOADING)) {
+    TR_LOADING[lang] = fetch(`${TEXTS_URL}/${encodeURIComponent(lang)}.json`, { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((d) => { TR[lang] = d && typeof d === "object" ? d : null; });
+  }
+  return TR_LOADING[lang];
 };
+/* Lädt Englisch (Rückfall) und die gewünschte Sprache; "pt-br" fällt auf "pt" zurück */
+const loadLanguage = async (lang) => {
+  await loadTexts("en");
+  if (lang !== "en") {
+    await loadTexts(lang);
+    if (!TR[lang] && lang.includes("-")) await loadTexts(lang.split("-")[0]);
+  }
+};
+/* Welche geladene Sprache wird tatsächlich verwendet? */
+const usableLang = (lang) => (TR[lang] ? lang : TR[lang.split("-")[0]] ? lang.split("-")[0] : "en");
 
-const ALL_DETAILS = ["due", "repeat", "persons", "category", "notes"];
-const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons", "priority", "category", "notes"];
+const ALL_DETAILS = ["due", "repeat", "persons", "category", "notes", "list"];
+const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons", "priority", "category", "list", "notes"];
 const DEFAULTS = {
   language: "auto",
+  list: "",
   persons: [],
   group_by: "date",
   density: "comfortable",
@@ -113,12 +48,15 @@ const DEFAULTS = {
   quick_add: true,
 };
 
+/* Gewünschte Sprache: Einstellung der Karte/Integration, sonst die von Home Assistant (z. B. "de", "pt-br") */
 const pickLang = (setting, hass) =>
-  setting === "de" || setting === "en"
-    ? setting
-    : (hass?.locale?.language || hass?.language || "en").startsWith("de") ? "de" : "en";
+  setting && setting !== "auto"
+    ? String(setting).toLowerCase()
+    : String(hass?.locale?.language || hass?.language || "en").toLowerCase();
 const tr = (lang, key, params = {}) => {
-  let s = (I18N[lang] || I18N.en)[key] ?? I18N.en[key] ?? key;
+  if (!TR.en) return ""; // Texte sind noch nicht geladen
+  const l = usableLang(lang);
+  let s = TR[l]?.[key] ?? TR.en[key] ?? key;
   for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, v);
   return s;
 };
@@ -179,7 +117,7 @@ function matchPerson(name, persons) {
   return null;
 }
 
-function parseQuick(text, persons, base = today()) {
+function parseQuick(text, persons, base = today(), words = {}) {
   const out = { title: "", date: null, time: null, persons: [], priority: null, category: null };
   const keep = [];
   for (const tok of text.trim().split(/\s+/).filter(Boolean)) {
@@ -191,7 +129,8 @@ function parseQuick(text, persons, base = today()) {
     }
     keep.push(tok);
   }
-  const weekdayNames = [...WEEKDAYS.de, ...WEEKDAYS.en];
+  const weekdayNames = [...WEEKDAYS.de, ...WEEKDAYS.en, ...(Array.isArray(words.weekdays) ? words.weekdays.map((x) => String(x).toLowerCase()) : [])];
+  const relative = { ...RELATIVE, ...(words.relative || {}) };
   while (keep.length > 1) {
     const low = keep[keep.length - 1].toLowerCase().replace(/[,;]+$/, "");
     let m;
@@ -203,7 +142,7 @@ function parseQuick(text, persons, base = today()) {
     }
     if (out.date) break;
     let date = null;
-    if (low in RELATIVE) date = addDays(RELATIVE[low], base);
+    if (low in relative) date = addDays(relative[low], base);
     else if (weekdayNames.includes(low)) {
       const idx = weekdayNames.indexOf(low) % 7;
       date = addDays(((idx - base.getDay() + 7) % 7) || 7, base);
@@ -248,7 +187,7 @@ const STYLE = `
     background: none; color: var(--primary-text-color); padding: 8px 14px;
   }
   button.primary { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
-  button.toggle { padding: 8px 12px; color: var(--secondary-text-color); }
+  button.toggle { padding: 8px 12px; min-height: 36px; color: var(--secondary-text-color); }
   .hint { font-size: 0.85rem; color: var(--secondary-text-color); min-height: 0; }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px;
@@ -256,6 +195,7 @@ const STYLE = `
     color: var(--primary-text-color); background: none;
   }
   .chip.q, .chip.mine, .chip.cat, .chip.name { padding: 4px 12px; }
+  button.chip { min-height: 32px; }
   .chip.avatar-only { padding: 3px; }
   button.chip[aria-pressed=true] { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .av {
@@ -286,11 +226,11 @@ const STYLE = `
   .due.soon { color: var(--warning-color, #ff9800); font-weight: 500; }
   .due.late { color: var(--error-color, #db4437); font-weight: 500; }
   .tools { display: flex; gap: 2px; flex: none; }
-  .tools button { border: none; padding: 4px 8px; color: var(--secondary-text-color); }
+  .tools button { border: none; padding: 4px 8px; min-width: 36px; min-height: 36px; color: var(--secondary-text-color); }
   .divider { display: flex; align-items: center; gap: 12px; margin: 16px 0 4px; font-size: 0.85rem; color: var(--secondary-text-color); }
   .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--divider-color); }
   .divider::before { flex: 0 0 16px; }
-  .task.done { opacity: 0.5; }
+  .task.done { opacity: 0.65; }
   .task.done .title { text-decoration: line-through; }
   .empty { color: var(--secondary-text-color); padding: 8px 0; }
   .rot { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--primary-text-color); cursor: pointer; }
@@ -298,7 +238,7 @@ const STYLE = `
   .stats { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
   .stats-title { font-size: 0.8rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-text-color); margin-bottom: 8px; }
   .stats .chip b { margin-left: 2px; }
-  .stats-total { font-size: 0.85rem; color: var(--secondary-text-color); }
+  .stats-total { margin-top: 6px; font-size: 0.85rem; color: var(--secondary-text-color); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `;
 
@@ -308,6 +248,7 @@ class TaskBoardCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._config = {};
     this._tasks = [];
+    this._lists = [];
     this._retention = 3;
     this._allowed = [];
     this._langSetting = "auto";
@@ -371,6 +312,8 @@ class TaskBoardCard extends HTMLElement {
     this._langSetting = data.language || "auto";
     this._defaultDays = "default_due_days" in data ? data.default_due_days : 1;
     this._statData = data.stats || null;
+    this._lists = Array.isArray(data.lists) ? data.lists : [];
+    this._fillLists();
     this._updateMe();
     if (!this._editing && !this._dateTouched) {
       this._date.value = this._defaultDate();
@@ -388,7 +331,27 @@ class TaskBoardCard extends HTMLElement {
   /* ---------- Sprache ---------- */
   _lang() { return pickLang(this._cfg?.language && this._cfg.language !== "auto" ? this._cfg.language : this._langSetting, this._hass); }
   _t(key, params) { return tr(this._lang(), key, params); }
-  _locale() { return this._lang() === "de" ? "de-DE" : "en-GB"; }
+  _locale() {
+    const l = usableLang(this._lang());
+    const tag = l === "de" ? "de-DE" : l === "en" ? "en-GB" : l;
+    try { return Intl.DateTimeFormat.supportedLocalesOf([tag])[0] || "en-GB"; } catch (e) { return "en-GB"; }
+  }
+  /* Zusätzliche Wörter der Sprachdatei für die Schnelleingabe (optional: quick_weekdays, quick_relative) */
+  _quickWords() {
+    const t = TR[usableLang(this._lang())] || {};
+    return { weekdays: t.quick_weekdays, relative: t.quick_relative };
+  }
+  /* Texte der gewählten Sprache laden; danach alles neu beschriften */
+  _ensureTexts() {
+    const lang = this._lang();
+    if (this._loadingFor === lang) return;
+    this._loadingFor = lang;
+    loadLanguage(lang).then(() => {
+      if (this._loadingFor !== lang) return;
+      this._appliedLang = null;
+      this._applyLanguage();
+    });
+  }
 
   /* ---------- Personen ---------- */
   _persons() {
@@ -426,6 +389,21 @@ class TaskBoardCard extends HTMLElement {
   }
 
   /* ---------- Aufbau ---------- */
+  /* Aktive Liste dieser Karte (Option "list" = ID oder Name); null = alle Listen */
+  _activeList() {
+    const want = String(this._cfg.list || "").trim().toLowerCase();
+    if (!want) return null;
+    const hit = this._lists.find((l) => l.id.toLowerCase() === want || l.name.toLowerCase() === want);
+    return hit ? hit.id : null;
+  }
+  _showLists() { return this._lists.length > 1 && !this._activeList(); }
+  _listName(id) { return this._lists.find((l) => l.id === id)?.name || id; }
+  _fillLists(value = this._listSel?.value) {
+    if (!this._listSel) return;
+    this._listSel.replaceChildren(...this._lists.map((l) => h("option", { value: l.id, text: l.name })));
+    this._listSel.value = this._lists.some((l) => l.id === value) ? value : this._lists[0]?.id || "";
+  }
+
   _defaultDate() { return this._defaultDays == null ? "" : addDays(this._defaultDays); }
   _hasField(f) { return this._cfg.form_fields.includes(f); }
 
@@ -457,7 +435,8 @@ class TaskBoardCard extends HTMLElement {
     this._rotateText = h("span");
     this._rotateRow = h("label", { class: "rot", hidden: true }, this._rotateBox, this._rotateText);
     this._rowDate = h("div", { class: "row" }, this._date, this._time, this._repeat);
-    this._rowMeta = h("div", { class: "row" }, this._priority, this._category, this._catList);
+    this._listSel = h("select");
+    this._rowMeta = h("div", { class: "row" }, this._priority, this._category, this._listSel, this._catList);
     this._extras = h("div", { class: "extras" }, this._rowDate, this._quick, this._chips, this._rotateRow, this._rowMeta, this._notes);
     this._stats = h("div", { class: "stats", hidden: true });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
@@ -466,13 +445,17 @@ class TaskBoardCard extends HTMLElement {
 
     const form = h(
       "form",
-      { onsubmit: (e) => { e.preventDefault(); this._save(); } },
+      {
+        onsubmit: (e) => { e.preventDefault(); this._save(); },
+        onkeydown: (e) => { if (e.key === "Escape" && this._editing) { e.preventDefault(); this._resetForm(); } },
+      },
       h("div", { class: "row" }, this._title, this._toggle, this._submit, this._cancel),
       this._hint,
       this._extras
     );
     this._head = h("div", { class: "head" }, this._heading, h("div", { class: "head-right" }, this._counter, this._mineBtn));
-    root.append(h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl, this._stats));
+    this._card = h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl, this._stats);
+    root.append(this._card);
 
     this._personSig = "";
     this._appliedLang = null;
@@ -513,7 +496,8 @@ class TaskBoardCard extends HTMLElement {
     this._chips.hidden = !has("persons") || !this._chips.childNodes.length;
     this._priority.hidden = !has("priority");
     this._category.hidden = !has("category");
-    this._rowMeta.hidden = !(has("priority") || has("category"));
+    this._listSel.hidden = !(has("list") && this._showLists());
+    this._rowMeta.hidden = !(has("priority") || has("category") || !this._listSel.hidden);
     this._notes.hidden = !has("notes");
     this._syncRotate();
   }
@@ -556,9 +540,14 @@ class TaskBoardCard extends HTMLElement {
   }
 
   _applyLanguage() {
+    if (!this._title) return;
     const lang = this._lang();
-    if (lang === this._appliedLang || !this._title) return;
-    this._appliedLang = lang;
+    this._ensureTexts();
+    if (!TR.en) return; // noch nicht geladen: nach dem Laden erneut
+    const stamp = `${lang}|${usableLang(lang)}`;
+    if (stamp === this._appliedLang) return;
+    this._appliedLang = stamp;
+    this._card.lang = usableLang(lang);
     const t = (k, p) => this._t(k, p);
     this._heading.textContent = this._cfg.title === undefined ? t("title") : this._cfg.title;
     this._head.hidden = !this._heading.textContent && this._counter.hidden && this._mineBtn.hidden;
@@ -569,6 +558,7 @@ class TaskBoardCard extends HTMLElement {
     this._repeat.setAttribute("aria-label", t("repeat"));
     this._rotateText.textContent = t("rotate");
     this._priority.setAttribute("aria-label", t("priority"));
+    this._listSel.setAttribute("aria-label", t("list"));
     this._category.placeholder = t("category_ph");
     this._category.setAttribute("aria-label", t("category"));
     this._notes.placeholder = t("notes_ph");
@@ -655,7 +645,7 @@ class TaskBoardCard extends HTMLElement {
   /* ---------- Formular ---------- */
   _updateHint() {
     if (this._editing || !this._cfg.quick_add || !this._title.value.trim()) { this._hint.hidden = true; return; }
-    const p = parseQuick(this._title.value, this._persons());
+    const p = parseQuick(this._title.value, this._persons(), undefined, this._quickWords());
     const parts = [];
     if (p.date) parts.push(parseDay(p.date).toLocaleDateString(this._locale(), { weekday: "short", day: "2-digit", month: "2-digit" }));
     if (p.time) parts.push(p.time);
@@ -678,6 +668,7 @@ class TaskBoardCard extends HTMLElement {
     this._fillRepeat("");
     this._fillPriority("normal");
     this._rotateBox.checked = false;
+    this._fillLists(this._lists[0]?.id);
     this._selected.clear();
     this._submit.textContent = this._t("add");
     this._cancel.hidden = true;
@@ -697,6 +688,7 @@ class TaskBoardCard extends HTMLElement {
     this._fillRepeat(task.repeat ? `${task.repeat.unit}:${task.repeat.every}` : "");
     this._fillPriority(task.priority || "normal");
     this._category.value = task.category || "";
+    this._fillLists(task.list);
     this._notes.value = task.notes || "";
     this._rotateBox.checked = !!(task.rotation && task.rotation.length);
     this._selected = new Set(task.rotation && task.rotation.length ? task.rotation : task.assignees);
@@ -736,10 +728,11 @@ class TaskBoardCard extends HTMLElement {
       }
       if (has("priority")) payload.priority = this._priority.value;
       if (has("category")) payload.category = this._category.value.trim();
+      if (has("list") && this._showLists()) payload.list = this._listSel.value;
       if (has("notes")) payload.notes = this._notes.value.trim();
       await this._call(payload);
     } else {
-      const p = this._cfg.quick_add ? parseQuick(raw, this._persons()) : { title: raw, persons: [] };
+      const p = this._cfg.quick_add ? parseQuick(raw, this._persons(), undefined, this._quickWords()) : { title: raw, persons: [] };
       const date = p.date || this._date.value;
       const time = p.time || (has("time") ? this._time.value : "");
       const [unit, every] = (this._repeat.value || "").split(":");
@@ -748,6 +741,7 @@ class TaskBoardCard extends HTMLElement {
         title: p.title || raw,
         due: dueOf(date, date ? time : ""),
         assignees: [...new Set([...this._selected, ...p.persons])],
+        list: this._activeList() || (has("list") && this._showLists() ? this._listSel.value : ""),
         rotation: this._rotateOn() ? [...new Set([...this._selected, ...p.persons])] : [],
         repeat: unit && has("repeat") ? { unit, every: Number(every) } : null,
         priority: p.priority || (has("priority") ? this._priority.value : "normal"),
@@ -812,6 +806,7 @@ class TaskBoardCard extends HTMLElement {
     else if (due) meta.push(h("span", { class: `due ${due.cls}`, text: due.text }));
     if (d.includes("repeat") && task.repeat && !task.done) meta.push(h("span", { text: `↻ ${this._repeatLabel(task.repeat)}` }));
     if (d.includes("category") && task.category) meta.push(h("span", { class: "chip cat", text: `#${task.category}` }));
+    if (d.includes("list") && this._showLists() && (task.list || "general") !== "general") meta.push(h("span", { class: "chip cat", text: `📂 ${this._listName(task.list || "general")}` }));
     if (d.includes("persons"))
       for (const s of task.assignees.map((id) => this._hass?.states[id]).filter(Boolean))
         meta.push(this._personChip(s, this._cfg.person_display));
@@ -822,7 +817,7 @@ class TaskBoardCard extends HTMLElement {
 
     return h(
       "div",
-      { class: `task${task.done ? " done" : ""}${prio === "low" ? " low" : ""}` },
+      { class: `task${task.done ? " done" : ""}${prio === "low" ? " low" : ""}`, role: "listitem" },
       h("input", {
         type: "checkbox", checked: task.done,
         "aria-label": this._t(task.done ? "mark_open" : "mark_done", { title: task.title }),
@@ -840,8 +835,8 @@ class TaskBoardCard extends HTMLElement {
       ),
       h(
         "div", { class: "tools" },
-        task.done ? null : h("button", { type: "button", title: this._t("edit"), "aria-label": this._t("edit"), text: "✎", onclick: () => this._edit(task) }),
-        h("button", { type: "button", title: this._t("delete"), "aria-label": this._t("delete"), text: "✕", onclick: () => this._delete(task) })
+        task.done ? null : h("button", { type: "button", title: this._t("edit"), "aria-label": this._t("edit_task", { title: task.title }), text: "✎", onclick: () => this._edit(task) }),
+        h("button", { type: "button", title: this._t("delete"), "aria-label": this._t("delete_task", { title: task.title }), text: "✕", onclick: () => this._delete(task) })
       )
     );
   }
@@ -884,6 +879,11 @@ class TaskBoardCard extends HTMLElement {
       const order = [...people.map((p) => p.entity_id), ...[...groups.keys()].filter((k) => k !== "~" && !people.some((p) => p.entity_id === k)), "~"];
       return order.filter((k) => groups.has(k)).map((k) => groups.get(k));
     }
+    if (mode === "list") {
+      for (const t of sorted) put(t.list || "general", this._listName(t.list || "general"), t);
+      const order = [...this._lists.map((l) => l.id), ...[...groups.keys()].filter((k) => !this._lists.some((l) => l.id === k))];
+      return order.filter((k) => groups.has(k)).map((k) => groups.get(k));
+    }
     // category
     for (const t of sorted) put(t.category || "~", t.category || this._t("group_nocat"), t);
     return [...groups.values()].sort((a, b) => (a.key === "~") - (b.key === "~") || a.label.localeCompare(b.label));
@@ -891,29 +891,32 @@ class TaskBoardCard extends HTMLElement {
 
   _renderList() {
     if (!this._listEl || !this._hass) return;
-    let visible = this._tasks;
+    const activeList = this._activeList();
+    let base = this._tasks;
+    if (activeList) base = base.filter((t) => (t.list || "general") === activeList);
+    let visible = base;
     if (this._onlyMine && this._meId) visible = visible.filter((t) => t.assignees.includes(this._meId));
     if (this._filter.size) visible = visible.filter((t) => t.assignees.some((a) => this._filter.has(a)));
     const open = visible.filter((t) => !t.done);
     const done = visible.filter((t) => t.done).sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));
 
     // Zähler
-    const allOpen = this._tasks.filter((t) => !t.done).length;
+    const allOpen = base.filter((t) => !t.done).length;
     this._counter.hidden = !this._cfg.show_counter;
     this._counter.textContent = this._t("counter", { n: allOpen });
     this._head.hidden = !this._heading.textContent && this._counter.hidden && this._mineBtn.hidden;
 
     const children = [];
     if (!open.length) {
-      children.push(h("div", { class: "empty", text: this._t(this._tasks.length && !done.length ? "empty_filtered" : "empty") }));
+      children.push(h("div", { class: "empty", text: this._t(base.length && !done.length ? "empty_filtered" : "empty") }));
     } else {
       for (const g of this._groups(open)) {
-        if (g.label) children.push(h("div", { class: `group${g.late ? " late" : ""}` }, g.label, h("span", { class: "n", text: String(g.tasks.length) })));
-        children.push(...g.tasks.map((t) => this._row(t)));
+        if (g.label) children.push(h("div", { class: `group${g.late ? " late" : ""}`, role: "heading", "aria-level": "3" }, g.label, h("span", { class: "n", text: String(g.tasks.length), "aria-label": this._t("count_aria", { n: g.tasks.length }) })));
+        children.push(h("div", { role: "list", "aria-label": g.label || this._t("title") }, g.tasks.map((t) => this._row(t))));
       }
     }
     if (this._cfg.show_completed && done.length) {
-      children.push(h("div", { class: "divider", text: this._t("done") }), ...done.map((t) => this._row(t)));
+      children.push(h("div", { class: "divider", text: this._t("done"), role: "heading", "aria-level": "3" }), h("div", { role: "list", "aria-label": this._t("done") }, done.map((t) => this._row(t))));
     }
     this._listEl.replaceChildren(...children);
     this._renderStats();
@@ -928,8 +931,10 @@ class TaskBoardCard extends HTMLElement {
     const rows = this._persons()
       .map((p) => ({ p, n: data.persons?.[p.entity_id]?.[period] ?? 0 }))
       .sort((a, b) => b.n - a.n);
+    this._stats.setAttribute("role", "group");
+    this._stats.setAttribute("aria-label", this._t(`stats_${period}`));
     this._stats.replaceChildren(
-      h("div", { class: "stats-title", text: this._t(`stats_${period}`) }),
+      h("div", { class: "stats-title", text: this._t(`stats_${period}`), "aria-hidden": "true" }),
       h("div", { class: "row" },
         rows.map(({ p, n }) => {
           const chip = this._personChip(p, this._cfg.person_display);
@@ -958,6 +963,7 @@ class TaskBoardCardEditor extends HTMLElement {
   _lang() { return pickLang("auto", this._hass); }
 
   _sections(lang) {
+    const listOptions = [{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: l.name }))];
     const select = (options, extra = {}) => ({ select: { mode: "dropdown", options, ...extra } });
     const multi = (options) => ({ select: { multiple: true, mode: "list", options } });
     const o = (values, prefix) => values.map((v) => ({ value: v, label: tr(lang, `${prefix}_${v}`) }));
@@ -966,14 +972,15 @@ class TaskBoardCardEditor extends HTMLElement {
         key: "ed_sec_general", open: true,
         schema: [
           { name: "title", selector: { text: {} } },
-          { name: "language", selector: select([{ value: "auto", label: tr(lang, "opt_auto") }, { value: "de", label: "Deutsch" }, { value: "en", label: "English" }]) },
+          { name: "language", selector: select([{ value: "auto", label: tr(lang, "opt_auto") }, { value: "de", label: "Deutsch" }, { value: "en", label: "English" }], { custom_value: true }) },
+          { name: "list", selector: select(listOptions) },
           { name: "persons", selector: { entity: { domain: "person", multiple: true } } },
         ],
       },
       {
         key: "ed_sec_display", open: true,
         schema: [
-          { name: "group_by", selector: select(o(["date", "person", "category", "none"], "opt_group")) },
+          { name: "group_by", selector: select(o(["date", "person", "category", "list", "none"], "opt_group")) },
           { name: "person_display", selector: select(o(["both", "avatar", "name"], "opt_pd")) },
           { name: "density", selector: select(o(["comfortable", "compact"], "opt_density")) },
           { name: "details", selector: multi(o(ALL_DETAILS, "opt_detail")) },
@@ -1000,6 +1007,17 @@ class TaskBoardCardEditor extends HTMLElement {
   _render() {
     if (!this._config || !this._hass) return;
     const lang = this._lang();
+    if (this._loadedFor !== lang) {
+      this._loadedFor = lang;
+      loadLanguage(lang).then(() => this._render());
+    }
+    if (!this._listsRequested) {
+      this._listsRequested = true;
+      Promise.resolve(this._hass.callWS?.({ type: "task_board/lists" }))
+        .then((r) => { this._lists = r?.lists || []; this._render(); })
+        .catch(() => {});
+    }
+    if (!TR.en) return;
     const data = { ...DEFAULTS, ...this._config };
     if (!this._wrap) {
       this._wrap = h("div");

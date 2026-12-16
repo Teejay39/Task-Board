@@ -1,0 +1,32 @@
+# Contributing
+
+Thanks for helping with Task Board! Bug reports, ideas, translations and code are all welcome.
+
+## Add a language
+
+The card, its editor and the quick entry texts live in plain JSON files, so a new language needs no code.
+
+1. Open [`custom_components/task_board/frontend/translations/en.json`](custom_components/task_board/frontend/translations/en.json)
+   and save a copy as `<language>.json` in the same folder, for example `fr.json` or `pt-br.json`
+   (the lower case language code Home Assistant uses).
+2. Translate the **values**. Keep the keys and placeholders like `{title}`, `{n}` or `{date}` as they are.
+   Keys you leave out fall back to English.
+3. Optional, for the quick entry (`Trash tomorrow 18:00`): add `quick_weekdays` (a list of 7 words, **Sunday first**)
+   and `quick_relative` (for example `{"demain": 1, "après-demain": 2}`). German and English words always work.
+4. Test it: set `language: fr` in the card. The language list in the card editor accepts any language code.
+
+Notifications and the integration's own settings are translated separately:
+
+- `custom_components/task_board/translations/<language>.json` (Home Assistant's settings dialogs and entity names)
+- `custom_components/task_board/i18n.py` (notification texts, currently German and English)
+
+## Report a bug
+
+Please use the [issue form](../../issues/new/choose). The Home Assistant version, the Task Board version
+and the logs (**Settings → System → Logs**, search for `task_board`) help a lot.
+
+## Code
+
+- The integration is plain Python in `custom_components/task_board/`, the card is one dependency-free JavaScript file.
+- Keep the changes small and focused, and mention them in `CHANGELOG.md`.
+- The GitHub workflow `Validate` (hassfest and HACS) must pass.

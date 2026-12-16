@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+**Lists**
+- **New:** Several lists. Add lists such as Household or Garden in the settings. A card shows one list (`list: Household`) or all lists. Without `list` the form has a list picker, tasks show a 📂 chip, and `group_by: list` groups by list. Existing tasks stay in "General".
+- **New:** Every list is its own to-do list entity. Entities of removed lists are cleaned up automatically.
+- **New:** `task_board.add_task` accepts `list`. Notifications show the list name for tasks outside "General". The calendar shows it in the description.
+
+**Card**
+- **New:** The card's texts are now JSON files (`frontend/translations/`). A new language is a copy of `en.json`, and texts you leave out fall back to English. The quick entry can learn weekdays and words like "tomorrow" from the file. See `CONTRIBUTING.md`.
+- **New:** `language` accepts any language code that has a file. Region codes such as `pt-br` fall back to `pt`.
+- **New:** Better accessibility: groups are headings, tasks are list items, edit and delete buttons name their task, bigger touch targets, higher contrast for completed tasks, the card sets its language, and Escape cancels editing.
+
+**Repository**
+- **New:** `CONTRIBUTING.md`, issue forms (bug, idea, translation) and screenshots in the README.
+
 ## 0.5.1
 
 - **Fixed:** After an update the card is now reloaded automatically. The card address contains a short fingerprint of the file, so the browser no longer keeps showing the old version and `Ctrl+Shift+R` is no longer needed.

@@ -47,6 +47,9 @@ add_task:
       default: false
       selector:
         boolean:
+    list:
+      selector:
+        text:
 complete_task:
   fields:
     task_id:

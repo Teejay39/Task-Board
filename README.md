@@ -4,11 +4,20 @@
 
 A task list card for your Home Assistant dashboard. Add tasks with a due date, assign them to people,
 tick them off, repeat them, and get a push notification before they are due.
-The card and the notifications are available in **English and German**.
+The card and the notifications are available in **English and German**, and more languages can be added with a single file
+(see [CONTRIBUTING](CONTRIBUTING.md)).
+
+<p align="center">
+  <img src="docs/images/card-light.png" alt="Task Board card in a light theme" width="360">
+  <img src="docs/images/card-dark.png" alt="Task Board card in a dark theme" width="360">
+</p>
+
+<sub>The screenshots show the card with sample data.</sub>
 
 ## Features
 
 - Tasks with title, due date (optional time), people (your `person` entities), notes, priority and category
+- **Several lists:** Household, Garden, Shopping, ... Each card shows one list (or all), and each list is its own to-do list
 - **Compact card:** the form is collapsed by default, the list is grouped by due date
 - **Quick entry:** `Laundry tomorrow 18:00 @Julia #Household !`
 - **Repeating tasks:** daily, weekly, every 2 weeks or monthly. Completing a task creates the next one.
@@ -25,6 +34,8 @@ The card and the notifications are available in **English and German**.
 - **Undo** after deleting a task
 - **Sensors** for open and overdue tasks, in total and per person
 - **Visual card editor** with many options, so everyone can set the card up the way they like it
+- **Accessible:** usable with keyboard and screen reader, with headings, lists and descriptive labels
+- **Translatable:** the card's texts are plain JSON files, so new languages need no code
 - Tasks are stored inside Home Assistant and survive restarts
 
 ## Installation
@@ -66,19 +77,20 @@ show_person_filter: true
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `title` | Tasks / Aufgaben | Heading of the card. `""` hides it |
-| `language` | `auto` | `auto`, `de` or `en`. Overrides the setting of the integration |
+| `language` | `auto` | `auto` or a language code (`de`, `en`, or any language that has a file, see [CONTRIBUTING](CONTRIBUTING.md)). Overrides the setting of the integration |
+| `list` | all lists | Show only this list (name or ID). New tasks of the card go into this list |
 | `persons` | all | People to choose from. Overrides the setting of the integration |
-| `group_by` | `date` | `date`, `person`, `category` or `none` |
+| `group_by` | `date` | `date`, `person`, `category`, `list` or `none` |
 | `person_display` | `both` | People in the list: `both` (picture and name), `avatar` or `name` |
 | `picker_display` | `both` | People in the form, same values |
 | `density` | `comfortable` | `comfortable` or `compact` |
-| `details` | all | Any of `due`, `repeat`, `persons`, `category`, `notes` |
+| `details` | all | Any of `due`, `repeat`, `persons`, `category`, `notes`, `list` |
 | `show_completed` | `true` | Show completed tasks below the divider |
 | `show_counter` | `false` | Show the number of open tasks |
 | `show_person_filter` | `false` | Row of people to filter the list |
 | `show_mine_button` | `true` | "Only mine" switch (needs a person linked to your login) |
 | `form_style` | `collapsed` | `collapsed` (title only, arrow opens the rest) or `expanded` |
-| `form_fields` | all | Any of `date`, `time`, `repeat`, `rotate`, `quick_dates`, `persons`, `priority`, `category`, `notes`. An empty list leaves only the title |
+| `form_fields` | all | Any of `date`, `time`, `repeat`, `rotate`, `quick_dates`, `persons`, `priority`, `category`, `list`, `notes`. An empty list leaves only the title |
 | `quick_add` | `true` | Recognise dates, people and more in the title |
 | `show_stats` | `false` | Show who completed how much below the list |
 | `stats_period` | `week` | Period of the statistics: `week` (7 days), `month` (30 days) or `year` (12 months) |
@@ -98,6 +110,15 @@ Type everything into the title field and press Enter:
 A line below the field shows what was recognised. A title like `Heute Abend kochen` stays as it is,
 because dates are only recognised at the end.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/form-expanded.png" alt="Expanded form with quick entry" width="300">
+  <img src="docs/images/compact-avatars.png" alt="Compact card showing only pictures of people" width="300">
+</p>
+
+Left: the expanded form recognises date, time, person, category and priority while you type. Right: a compact card for one list that shows people as pictures only.
+
 ## Settings
 
 **Settings → Devices & services → Task Board → Configure** (two steps)
@@ -113,11 +134,23 @@ because dates are only recognised at the end.
 | Remind daily while overdue | off | One reminder per day for overdue tasks |
 | Notify when assigned | on | The person gets a message when a task is assigned to them |
 | Notify creator when completed | on | The creator gets a message when someone else completes the task |
+| Lists | none | Additional lists next to "General", for example Household or Garden. Type a name and press Enter |
 | People to choose from | all | Which `person` entities can be assigned (e.g. hide a car) |
 | Notification service per person | none | Second step: pick the person's phone from the list, or type your own service |
 
 Notifications that tell you who did something need your login to be linked to a person
 (Settings → People → the person → allow login).
+
+## Several lists
+
+By default there is one list, "General". Under **Settings → Devices & services → Task Board → Configure** you can add more lists
+(type a name, press Enter).
+
+- Every card shows **all lists** unless you set `list: Household` (name or ID). Then it only shows that list, and new tasks go there.
+- Without `list`, the form has a list picker, tasks show a 📂 chip, and `group_by: list` groups by list.
+- Every list gets its own **to-do list** entity, for example `todo.task_board_household`.
+- Existing tasks stay in "General". If you remove a list, its tasks move back to "General" (they come back if you add the list again with the same name).
+- Renaming a list creates a new list. Move its tasks over by editing them in the card.
 
 ## Doing tasks in turns
 
@@ -130,7 +163,7 @@ the people were selected. The same works from automations with `rotate: true` (t
 
 Task Board adds two entities:
 
-- **To-do list** `todo.task_board_tasks`: title, due date (with or without time), description (= notes) and done state.
+- **To-do list** `todo.task_board_tasks` (one per list): title, due date (with or without time), description (= notes) and done state.
   Adding or ticking items there works the same as in the card, including repeating tasks. Handy for voice assistants:
   "Add milk to the Task Board list".
 - **Calendar** `calendar.task_board_tasks`: open tasks with a due date as all-day events, or as 30 minute events if they have a time.
@@ -157,7 +190,7 @@ The sensors for open and overdue tasks list up to 20 tasks in the `tasks` attrib
 
 ## Automations
 
-- Service `task_board.add_task` creates a task (`title`, `due`, `assignees`, `repeat_unit`, `repeat_every`, `notes`, `priority`, `category`, `rotate`).
+- Service `task_board.add_task` creates a task (`title`, `due`, `assignees`, `repeat_unit`, `repeat_every`, `notes`, `priority`, `category`, `rotate`, `list`).
 - Service `task_board.complete_task` completes a task by `task_id` or by `title`.
 - Every reminder also fires the event `task_board_reminder` with `task_id`, `title`, `due`, `assignees` and `kind` (`reminder`, `overdue` or `snooze`).
 

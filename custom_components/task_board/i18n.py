@@ -32,6 +32,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "done_anon_body": "Gut gemacht! 🎉",
         "snooze_title": "🔔 Erinnerung: {title}",
         "snooze_body": "Du wolltest erinnert werden. Los geht’s! 💪",
+        "list_general": "Allgemein",
+        "line_list": "📂 {list}",
         "turn_title": "🔄 Du bist dran: {title}",
         "turn_body": "Diesmal bist du an der Reihe. Los geht’s! 💪",
         "turn_who_body": "{who} hat die letzte Runde erledigt – jetzt bist du dran! 💪",
@@ -74,6 +76,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "done_anon_body": "Nicely done! 🎉",
         "snooze_title": "🔔 Reminder: {title}",
         "snooze_body": "You asked to be reminded. Let’s go! 💪",
+        "list_general": "General",
+        "line_list": "📂 {list}",
         "turn_title": "🔄 Your turn: {title}",
         "turn_body": "It’s your turn this time. Let’s go! 💪",
         "turn_who_body": "{who} finished the last round – now it’s your turn! 💪",
@@ -125,6 +129,11 @@ def format_date(lang: str, value: date) -> str:
     return f"{weekday}, {MONTHS_EN[value.month - 1]} {value.day}"
 
 
+def general_list_name(lang: str) -> str:
+    """Name der Standardliste in der jeweiligen Sprache."""
+    return _t(lang, "list_general")
+
+
 def _names(lang: str, names: list[str]) -> str:
     if len(names) <= 1:
         return "".join(names)
@@ -149,6 +158,7 @@ def build_notification(
     others: list[str] | None = None,
     days: int = 0,
     rotation_names: dict[str, str] | None = None,
+    list_name: str | None = None,
 ) -> tuple[str, str]:
     """Titel und Text einer Benachrichtigung. kind: due | overdue | assigned | snooze | turn | done."""
     title = task["title"]
@@ -204,6 +214,8 @@ def build_notification(
     if task.get("repeat") and kind != "done":
         lines.append(_t(lang, "line_repeat", label=_repeat_label(lang, task["repeat"])))
     if kind != "done":
+        if list_name:
+            lines.append(_t(lang, "line_list", list=list_name))
         if task.get("category"):
             lines.append(_t(lang, "line_category", category=task["category"]))
         if task.get("priority") == "high":

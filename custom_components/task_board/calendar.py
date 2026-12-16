@@ -12,14 +12,14 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SIGNAL_UPDATED
+from .const import DEFAULT_LIST, DOMAIN, SIGNAL_UPDATED
 from .manager import TaskManager
 from .todo import due_from_task
 
 TIMED_LENGTH = timedelta(minutes=30)
 
 
-def task_to_event(task: dict[str, Any], names: list[str]) -> CalendarEvent | None:
+def task_to_event(task: dict[str, Any], names: list[str], list_name: str | None = None) -> CalendarEvent | None:
     """Aufgabe -> Termin. Ohne Fälligkeit gibt es keinen Termin."""
     due = due_from_task(task.get("due"))
     if due is None:
@@ -29,6 +29,8 @@ def task_to_event(task: dict[str, Any], names: list[str]) -> CalendarEvent | Non
     else:
         start, end = due, due + timedelta(days=1)
     lines = []
+    if list_name:
+        lines.append(list_name)
     if names:
         lines.append(", ".join(names))
     if task.get("notes"):
@@ -76,7 +78,12 @@ class TaskBoardCalendar(CalendarEntity):
     def _events(self) -> list[CalendarEvent]:
         events = []
         for task in self._mgr.open_tasks():
-            event = task_to_event(task, [self._mgr.person_name(p) or p for p in task["assignees"]])
+            list_id = self._mgr.list_of(task)
+            event = task_to_event(
+                task,
+                [self._mgr.person_name(p) or p for p in task["assignees"]],
+                self._mgr.list_name(list_id) if list_id != DEFAULT_LIST else None,
+            )
             if event is not None:
                 events.append(event)
         events.sort(key=lambda e: _bounds(e)[0])

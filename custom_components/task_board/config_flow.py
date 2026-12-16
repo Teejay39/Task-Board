@@ -23,6 +23,7 @@ from .const import (
     CONF_DEFAULT_DUE,
     CONF_LANGUAGE,
     CONF_LEAD_DAYS,
+    CONF_LISTS,
     CONF_NOTIFY,
     CONF_NOTIFY_ASSIGN,
     CONF_NOTIFY_DONE,
@@ -90,6 +91,9 @@ class TaskBoardOptionsFlow(OptionsFlow):
                 CONF_RETENTION_DAYS: int(user_input[CONF_RETENTION_DAYS]),
                 CONF_LEAD_DAYS: int(user_input[CONF_LEAD_DAYS]),
                 CONF_PERSONS: user_input.get(CONF_PERSONS, []),
+                CONF_LISTS: list(
+                    dict.fromkeys(n.strip()[:40] for n in user_input.get(CONF_LISTS, []) if n and n.strip())
+                ),
             }
             return await self.async_step_notify()
 
@@ -128,6 +132,14 @@ class TaskBoardOptionsFlow(OptionsFlow):
                     CONF_PERSONS,
                     description={"suggested_value": opts.get(CONF_PERSONS, [])},
                 ): EntitySelector(EntitySelectorConfig(domain="person", multiple=True)),
+                vol.Optional(
+                    CONF_LISTS,
+                    description={"suggested_value": opts.get(CONF_LISTS, [])},
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[], custom_value=True, multiple=True, mode=SelectSelectorMode.DROPDOWN
+                    )
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

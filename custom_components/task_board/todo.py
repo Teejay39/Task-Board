@@ -13,11 +13,12 @@ from homeassistant.components.todo import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SIGNAL_UPDATED
+from .const import DEFAULT_LIST, DOMAIN, SIGNAL_UPDATED
 from .manager import TaskManager
 
 
@@ -77,19 +78,33 @@ def task_to_item(task: dict[str, Any]) -> TodoItem:
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    async_add_entities([TaskBoardTodo(hass.data[DOMAIN], entry)])
+    mgr: TaskManager = hass.data[DOMAIN]
+    lists = mgr.list_defs()
+    entities = [TaskBoardTodo(mgr, entry, item) for item in lists]
+    # Entitäten von Listen, die es nicht mehr gibt, aus der Registry entfernen
+    valid = {entity.unique_id for entity in entities}
+    registry = er.async_get(hass)
+    for entry_ in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entry_.domain == "todo" and entry_.unique_id not in valid:
+            registry.async_remove(entry_.entity_id)
+    async_add_entities(entities)
 
 
 class TaskBoardTodo(TodoListEntity):
     _attr_has_entity_name = True
     _attr_should_poll = False
-    _attr_translation_key = "tasks"
     _attr_icon = "mdi:clipboard-check-outline"
     _attr_supported_features = FEATURES
 
-    def __init__(self, mgr: TaskManager, entry: ConfigEntry) -> None:
+    def __init__(self, mgr: TaskManager, entry: ConfigEntry, list_def: dict[str, str]) -> None:
         self._mgr = mgr
-        self._attr_unique_id = f"{entry.entry_id}_todo"
+        self._list_id = list_def["id"]
+        if self._list_id == DEFAULT_LIST:
+            self._attr_translation_key = "tasks"  # Name kommt aus den Übersetzungen
+            self._attr_unique_id = f"{entry.entry_id}_todo"  # wie bisher, damit nichts verloren geht
+        else:
+            self._attr_name = list_def["name"]
+            self._attr_unique_id = f"{entry.entry_id}_todo_{self._list_id}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name="Task Board",
@@ -98,15 +113,17 @@ class TaskBoardTodo(TodoListEntity):
 
     @property
     def todo_items(self) -> list[TodoItem]:
-        tasks = sorted(self._mgr.tasks.values(), key=lambda t: (t["done"], t["due"] or "9999", t["created"]))
+        tasks = sorted(self._mgr.tasks_of_list(self._list_id), key=lambda t: (t["done"], t["due"] or "9999", t["created"]))
         return [task_to_item(t) for t in tasks]
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
-        self._mgr.add(item.summary or "", due_to_task(item.due), notes=item.description or "")
+        self._mgr.add(
+            item.summary or "", due_to_task(item.due), notes=item.description or "", list_id=self._list_id
+        )
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         task = self._mgr.tasks.get(item.uid or "")
-        if task is None:
+        if task is None or self._mgr.list_of(task) != self._list_id:
             return
         fields: dict[str, Any] = {"title": item.summary or task["title"], "due": due_to_task(item.due)}
         if item.description is not None or task["notes"]:
@@ -116,7 +133,9 @@ class TaskBoardTodo(TodoListEntity):
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
         for uid in uids:
-            self._mgr.delete(uid)
+            task = self._mgr.tasks.get(uid)
+            if task is not None and self._mgr.list_of(task) == self._list_id:
+                self._mgr.delete(uid)
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(

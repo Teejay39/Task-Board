@@ -18,7 +18,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CARD_URL, DOMAIN, FRONTEND_VERSION, PLATFORMS, SIGNAL_UPDATED
+from .const import CARD_URL, DOMAIN, FRONTEND_VERSION, PLATFORMS, SIGNAL_UPDATED, TEXTS_URL
 from .manager import PRIORITIES, REPEAT_UNITS, TaskManager
 
 DUE = vol.Any(None, cv.string)
@@ -85,6 +85,7 @@ def ws_subscribe(hass, connection, msg):
         vol.Optional("priority", default="normal"): PRIORITY,
         vol.Optional("category", default=""): CATEGORY,
         vol.Optional("rotation", default=[]): [cv.entity_id],
+        vol.Optional("list", default=""): cv.string,
     }
 )
 @callback
@@ -99,6 +100,7 @@ def ws_add(hass, connection, msg):
         msg["priority"],
         msg["category"],
         msg["rotation"],
+        msg["list"],
     )
     connection.send_result(msg["id"], {"id": task["id"]})
 
@@ -115,11 +117,12 @@ def ws_add(hass, connection, msg):
         vol.Optional("priority"): PRIORITY,
         vol.Optional("category"): CATEGORY,
         vol.Optional("rotation"): [cv.entity_id],
+        vol.Optional("list"): cv.string,
     }
 )
 @callback
 def ws_update(hass, connection, msg):
-    keys = ("title", "due", "assignees", "repeat", "notes", "priority", "category", "rotation")
+    keys = ("title", "due", "assignees", "repeat", "notes", "priority", "category", "rotation", "list")
     fields = {k: msg[k] for k in keys if k in msg}
     if _manager(hass).update(msg["task_id"], actor=_actor(hass, connection), **fields):
         connection.send_result(msg["id"])
@@ -140,6 +143,13 @@ def ws_set_done(hass, connection, msg):
         connection.send_result(msg["id"])
     else:
         connection.send_error(msg["id"], "not_found", "Task not found")
+
+
+@websocket_api.websocket_command({vol.Required("type"): "task_board/lists"})
+@callback
+def ws_lists(hass, connection, msg):
+    """Die vorhandenen Listen (für den Karten-Editor)."""
+    connection.send_result(msg["id"], {"lists": _manager(hass).list_defs()})
 
 
 @websocket_api.websocket_command(
@@ -169,14 +179,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Karte ausliefern, WebSocket-Befehle und Dienst registrieren (einmalig)."""
     card_file = Path(__file__).parent / "frontend" / "task-board-card.js"
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, str(card_file), False)]
+        [
+            StaticPathConfig(CARD_URL, str(card_file), False),
+            # Texte der Karte (de.json, en.json, ...)
+            StaticPathConfig(TEXTS_URL, str(card_file.parent / "translations"), False),
+        ]
     )
     # Karte wird automatisch in jedes Dashboard geladen – keine Ressource nötig.
     # Der Datei-Hash in der URL sorgt dafür, dass der Browser nach jeder Änderung die neue Datei lädt.
     digest = await hass.async_add_executor_job(_file_hash, card_file)
     add_extra_js_url(hass, f"{CARD_URL}?v={FRONTEND_VERSION}-{digest}")
 
-    for command in (ws_subscribe, ws_add, ws_update, ws_set_done, ws_delete, ws_restore):
+    for command in (ws_subscribe, ws_lists, ws_add, ws_update, ws_set_done, ws_delete, ws_restore):
         websocket_api.async_register_command(hass, command)
 
     async def handle_add_task(call: ServiceCall) -> None:
@@ -193,6 +207,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data.get("priority", "normal"),
             call.data.get("category", ""),
             call.data.get("assignees", []) if call.data.get("rotate") else [],
+            call.data.get("list"),
         )
 
     async def handle_complete_task(call: ServiceCall) -> None:
@@ -223,6 +238,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 vol.Optional("priority", default="normal"): PRIORITY,
                 vol.Optional("category", default=""): CATEGORY,
                 vol.Optional("rotate", default=False): cv.boolean,
+                vol.Optional("list"): cv.string,
             }
         ),
     )

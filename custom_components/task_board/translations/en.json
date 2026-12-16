@@ -25,7 +25,11 @@
           "remind_overdue_daily": "Remind daily while a task is overdue",
           "notify_on_assign": "Notify a person when a task is assigned to them",
           "notify_on_done": "Notify the creator when someone else completes the task",
-          "persons": "People to choose from (empty = all)"
+          "persons": "People to choose from (empty = all)",
+          "lists": "Lists"
+        },
+        "data_description": {
+          "lists": "Additional lists besides “General”, e.g. Household or Garden. Every list gets its own to-do list. Type a name and press Enter."
         }
       },
       "notify": {
@@ -135,6 +139,10 @@
         "rotate": {
           "name": "In turns",
           "description": "Passes to the next person with every repetition. People take turns in the order of the assignees; needs at least two people and a repetition."
+        },
+        "list": {
+          "name": "List",
+          "description": "Name or ID of the list. Empty = General."
         }
       }
     },
