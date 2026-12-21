@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.6
+
+- **Fixed:** A mini display with **Hide when there is nothing to do** could stay hidden although there were tasks again, until the page was reloaded. Home Assistant takes hidden cards out of the page, which also stopped their updates. The display now keeps listening while hidden and comes back as soon as there is something to do. It also no longer hides for a moment while the page is still loading.
+
 ## 0.9.5
 
 - **New:** The mini display can hide itself when there is nothing to do. Turn on **Hide when there is nothing to do** in the editor (or `hide_when_empty: true`). It then disappears as long as it would say "All done ✓", "Nothing overdue ✓" or "Nothing in the next … days ✓", and comes back by itself as soon as there is a task again. While you edit the dashboard it stays visible so you can still find and change it. Off by default.
