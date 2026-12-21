@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.9.5";
+const CARD_VERSION = "0.9.6";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -1224,6 +1224,10 @@ class TaskBoardBadge extends HTMLElement {
     this._tasks = [];
     this._lists = [];
     this._langSetting = "auto";
+    this._loaded = false; // erst nach den ersten Daten darf "nichts zu tun" gelten
+    /* Ausgeblendet im DOM bleiben: sonst nimmt HA die Karte heraus, die Daten-Verbindung endet
+       und sie käme bei neuen Aufgaben nie wieder (neuere HA-Versionen kennen diese Eigenschaft) */
+    this.connectedWhileHidden = true;
   }
 
   static getStubConfig() { return {}; }
@@ -1249,18 +1253,24 @@ class TaskBoardBadge extends HTMLElement {
   get preview() { return !!this._preview; }
 
   connectedCallback() { this._ensureSubscribed(); }
-  disconnectedCallback() { if (this._unsub) { this._unsub(); this._unsub = null; } }
+  /* Selbst ausgeblendet: Verbindung halten (ältere HA-Versionen nehmen ausgeblendete Karten aus dem DOM),
+     damit die Karte zurückkommt, sobald es wieder etwas zu tun gibt */
+  disconnectedCallback() { if (this._unsub && !this.hidden) { this._unsub(); this._unsub = null; } }
 
   async _ensureSubscribed() {
-    if (this._unsub || this._subscribing || !this._hass || !this.isConnected) return;
+    if (this._unsub || this._subscribing || !this._hass || !(this.isConnected || this.hidden)) return;
     this._subscribing = true;
     try {
       this._unsub = await this._hass.connection.subscribeMessage((data) => {
         this._tasks = data.tasks || [];
         this._lists = Array.isArray(data.lists) ? data.lists : [];
         this._langSetting = data.language || "auto";
+        this._loaded = true;
         this._render();
+        // Wieder sichtbar und nicht mehr im DOM: Verbindung jetzt beenden
+        if (!this.hidden && !this.isConnected && this._unsub) { this._unsub(); this._unsub = null; }
       }, { type: "task_board/subscribe" });
+      if (!this.isConnected && !this.hidden) { this._unsub(); this._unsub = null; }
     } catch (e) {
       console.error("Task Board: subscribe failed", e);
     } finally {
@@ -1380,7 +1390,7 @@ class TaskBoardBadge extends HTMLElement {
     const { open, overdue, next } = this._counts();
     const show = this._cfg.show;
     // Nichts zu tun: auf Wunsch ganz ausblenden (im Karten-Editor bleibt die Vorschau sichtbar)
-    this._setHidden(this._cfg.hide_when_empty === true && !this.preview && !(show === "overdue" ? overdue : open));
+    this._setHidden(this._cfg.hide_when_empty === true && this._loaded && !this.preview && !(show === "overdue" ? overdue : open));
     const parts = [];
     if (show === "overdue") {
       parts.push(overdue ? h("span", { class: "late", text: this._t("badge_overdue", { n: overdue }) }) : h("span", { text: this._t("badge_no_overdue") }));
