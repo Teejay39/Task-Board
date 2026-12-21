@@ -217,9 +217,11 @@ async def test_done_notifies_others(
     assert sent == ([(expected, "done")] if expected else [])
 
 
-@pytest.mark.parametrize(("lang", "line"), [("de", "Von jemand anderem erledigt"), ("en", "Completed by someone else")])
-def test_done_without_person_says_so(lang, line) -> None:
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_done_without_person_is_plain(lang) -> None:
     from custom_components.task_board.i18n import build_notification
 
-    _title, text = build_notification(lang, "done", {"title": "Müll"}, who=None)
-    assert line in text
+    title, text = build_notification(lang, "done", {"title": "Müll"}, who=None)
+    assert "Müll" in title
+    assert text == "Müll"  # keine Zusatzzeile, nur der Aufgabentitel als Fallback

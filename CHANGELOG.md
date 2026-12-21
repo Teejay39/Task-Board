@@ -2,7 +2,7 @@
 
 ## 0.9.4
 
-- **New:** When someone else completes a task, the people it is assigned to now get a push notification too ("✅ Done: Take out the trash · By Anna"), not only the creator. Whoever completed it gets nothing, and nobody gets it twice. If no person is known, for example after a voice command, everyone gets it with the line "Completed by someone else". The existing option **Notify the creator and assignees when someone else completes the task** turns it off.
+- **New:** When someone else completes a task, the people it is assigned to now get a push notification too ("✅ Done: Take out the trash · By Anna"), not only the creator. Whoever completed it gets nothing, and nobody gets it twice. If no person is known, for example after a voice command, the creator and assignees get the plain "✅ Done: …" message. The existing option **Notify the creator and assignees when someone else completes the task** turns it off.
 
 ## 0.9.3
 
