@@ -12,8 +12,8 @@ from homeassistant.components.todo import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -21,8 +21,7 @@ from homeassistant.util import dt as dt_util
 from .const import DEFAULT_LIST, DOMAIN, SIGNAL_UPDATED
 from .manager import TaskManager
 
-
-_COMPLETED = getattr(TodoItemStatus, "COMPLETED", None) or getattr(TodoItemStatus, "COMPLETE")
+_COMPLETED = getattr(TodoItemStatus, "COMPLETED", None) or TodoItemStatus.COMPLETE
 
 
 def _feature(*names: str) -> TodoListEntityFeature:

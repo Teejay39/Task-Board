@@ -29,4 +29,13 @@ and the logs (**Settings → System → Logs**, search for `task_board`) help a 
 
 - The integration is plain Python in `custom_components/task_board/`, the card is one dependency-free JavaScript file.
 - Keep the changes small and focused, and mention them in `CHANGELOG.md`.
-- The GitHub workflow `Validate` (hassfest and HACS) must pass.
+- The GitHub workflow `Validate` (hassfest, HACS, Ruff and the tests) must pass.
+- Run the checks locally (Python 3.13):
+
+  ```bash
+  pip install -r requirements_test.txt
+  ruff check .
+  python -m pytest
+  ```
+
+  Tests live in `tests/`. Changes to repeating tasks, rotation or reminders should come with a test.
