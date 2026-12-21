@@ -1,0 +1,26 @@
+# Nur Werkzeug-Einstellungen (Ruff, pytest). Die Integration selbst wird über HACS installiert.
+
+[tool.ruff]
+target-version = "py313"
+line-length = 150
+extend-exclude = ["custom_components/task_board/frontend"]
+
+[tool.ruff.lint]
+select = [
+  "E",      # pycodestyle
+  "F",      # pyflakes: Tippfehler, unbekannte Namen, unbenutzte Importe
+  "W",      # Warnungen (Leerzeichen am Zeilenende usw.)
+  "B",      # bugbear: typische Fehlerquellen
+  "I",      # Import-Reihenfolge
+  "UP",     # moderne Python-Syntax
+  "ASYNC",  # blockierende Aufrufe in async-Funktionen
+  "BLE",    # zu breite except-Blöcke
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["homeassistant"]
+combine-as-imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

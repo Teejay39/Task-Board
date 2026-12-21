@@ -1,0 +1,41 @@
+"""Smoke-Test: Integration einrichten, benutzen und wieder entladen."""
+from __future__ import annotations
+
+from custom_components.task_board.const import DOMAIN
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+
+
+async def test_setup_and_unload(hass: HomeAssistant, config_entry) -> None:
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.LOADED
+
+    # Dienste und Entitäten sind da
+    assert hass.services.has_service(DOMAIN, "add_task")
+    assert hass.services.has_service(DOMAIN, "complete_task")
+    domains = {state.domain for state in hass.states.async_all() if state.entity_id.split(".", 1)[1].startswith(DOMAIN)}
+    assert {"sensor", "todo", "calendar"} <= domains
+
+    # Aufgabe per Dienst anlegen und wieder erledigen
+    await hass.services.async_call(DOMAIN, "add_task", {"title": "Müll rausbringen", "due": "2030-01-01"}, blocking=True)
+    mgr = hass.data[DOMAIN]
+    assert [t["title"] for t in mgr.open_tasks()] == ["Müll rausbringen"]
+    await hass.services.async_call(DOMAIN, "complete_task", {"title": "müll rausbringen"}, blocking=True)
+    assert mgr.open_tasks() == []
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.NOT_LOADED
+    assert DOMAIN not in hass.data
+
+
+async def test_config_flow_single_instance(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert result["type"] == "form"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == "create_entry"
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert result["type"] == "abort"
+    assert result["reason"] == "single_instance_allowed"

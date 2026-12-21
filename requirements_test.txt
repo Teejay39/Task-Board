@@ -1,0 +1,6 @@
+# Werkzeuge für Lint und Tests (nur für die Entwicklung und die GitHub-Prüfung, nicht für Home Assistant)
+# pytest-homeassistant-custom-component bringt eine passende Home-Assistant-Version mit.
+pytest-homeassistant-custom-component==0.13.316
+# Die Integration hängt von "frontend" ab; die Version passt zu Home Assistant 2026.2.3.
+home-assistant-frontend==20260128.6
+ruff==0.17.8

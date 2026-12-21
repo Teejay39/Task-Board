@@ -1,0 +1,133 @@
+"""Wiederholungen, Reihum und Erledigen/Rückgängig im TaskManager."""
+from __future__ import annotations
+
+import pytest
+
+from custom_components.task_board.manager import TaskManager, _clean_repeat, slugify
+from homeassistant.core import HomeAssistant
+
+TODAY = "2026-03-10"  # Dienstag
+
+
+@pytest.fixture
+def mgr(hass: HomeAssistant, config_entry, freezer) -> TaskManager:
+    freezer.move_to(f"{TODAY} 12:00:00")
+    return TaskManager(hass, config_entry)
+
+
+def _next_due(mgr: TaskManager, due: str | None, **repeat) -> str:
+    task = mgr.add("Test", due=due, repeat={"every": 1, **repeat})
+    return mgr._next_due(task)
+
+
+# ---------- _next_due ----------
+@pytest.mark.parametrize(
+    ("due", "repeat", "expected"),
+    [
+        # ab Fälligkeit (Standard)
+        ("2026-03-10", {"unit": "day"}, "2026-03-11"),
+        ("2026-03-10", {"unit": "week", "every": 2}, "2026-03-24"),
+        ("2026-03-10", {"unit": "month"}, "2026-04-10"),
+        ("2026-03-10", {"unit": "year"}, "2027-03-10"),
+        # Monatsende: 31. Januar + 1 Monat = 28. Februar
+        ("2026-01-31", {"unit": "month"}, "2026-03-28"),
+        # überfällig: so lange weiterzählen, bis der Termin nicht mehr in der Vergangenheit liegt
+        ("2026-02-20", {"unit": "week"}, "2026-03-13"),
+        ("2026-03-03", {"unit": "week"}, "2026-03-10"),
+        # Uhrzeit bleibt erhalten
+        ("2026-03-10T18:30", {"unit": "day"}, "2026-03-11T18:30"),
+        # ohne Datum: ab heute
+        (None, {"unit": "day", "every": 3}, "2026-03-13"),
+        # ab Erledigung: zählt immer ab heute, egal wann die Aufgabe fällig war
+        ("2026-02-01", {"unit": "day", "every": 10, "from": "done"}, "2026-03-20"),
+        ("2026-04-01", {"unit": "week", "from": "done"}, "2026-03-17"),
+        ("2026-03-01T07:00", {"unit": "month", "from": "done"}, "2026-04-10T07:00"),
+    ],
+)
+def test_next_due(mgr: TaskManager, due, repeat, expected) -> None:
+    assert _next_due(mgr, due, **repeat) == expected
+
+
+# ---------- _clean_repeat ----------
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, None),
+        ({"unit": "fortnight", "every": 1}, None),
+        ({"unit": "day", "every": "abc"}, None),
+        ({"unit": "day"}, {"unit": "day", "every": 1}),
+        ({"unit": "day", "every": 0}, {"unit": "day", "every": 1}),
+        ({"unit": "day", "every": 1000}, {"unit": "day", "every": 365}),
+        ({"unit": "week", "every": "2", "from": "due"}, {"unit": "week", "every": 2}),
+        ({"unit": "week", "every": 2, "from": "done"}, {"unit": "week", "every": 2, "from": "done"}),
+    ],
+)
+def test_clean_repeat(raw, expected) -> None:
+    assert _clean_repeat(raw) == expected
+
+
+def test_slugify() -> None:
+    assert slugify("Küche & Bad") == "kueche_bad"
+    assert slugify("  Straße ") == "strasse"
+    assert slugify("!!!") == "list"
+
+
+# ---------- Erledigen erzeugt Folgeaufgabe ----------
+async def test_done_creates_follow_up_and_undo_removes_it(hass: HomeAssistant, mgr: TaskManager) -> None:
+    task = mgr.add("Blumen gießen", due="2026-03-10", repeat={"unit": "week", "every": 1}, priority="high", category="Garten")
+    assert mgr.set_done(task["id"], True, "person.till")
+    await hass.async_block_till_done()
+
+    follow_up = mgr.tasks[task["next_id"]]
+    assert follow_up["due"] == "2026-03-17"
+    assert not follow_up["done"]
+    assert (follow_up["title"], follow_up["priority"], follow_up["category"]) == ("Blumen gießen", "high", "Garten")
+    assert mgr.history[-1]["by"] == "person.till"
+
+    # Nochmal erledigen erzeugt keine zweite Folgeaufgabe
+    mgr.set_done(task["id"], True)
+    assert len(mgr.tasks) == 2
+
+    # Rückgängig: Folgeaufgabe und Statistik-Eintrag verschwinden
+    assert mgr.set_done(task["id"], False)
+    assert task["next_id"] is None
+    assert list(mgr.tasks) == [task["id"]]
+    assert mgr.history == []
+
+
+async def test_done_without_repeat_has_no_follow_up(hass: HomeAssistant, mgr: TaskManager) -> None:
+    task = mgr.add("Einmalig", due="2026-03-10")
+    mgr.set_done(task["id"], True)
+    await hass.async_block_till_done()
+    assert task["next_id"] is None
+    assert len(mgr.tasks) == 1
+
+
+# ---------- Reihum ----------
+async def test_rotation_passes_to_next_person(hass: HomeAssistant, mgr: TaskManager) -> None:
+    rotation = ["person.a", "person.b", "person.c"]
+    task = mgr.add("Bad putzen", due="2026-03-10", repeat={"unit": "week", "every": 1}, rotation=rotation)
+    assert task["assignees"] == ["person.a"]  # ohne Zuständigen fängt die erste Person an
+
+    seen = []
+    for _ in range(4):
+        seen.append(task["assignees"][0])
+        mgr.set_done(task["id"], True, task["assignees"][0])
+        task = mgr.tasks[task["next_id"]]
+    await hass.async_block_till_done()
+    assert seen == ["person.a", "person.b", "person.c", "person.a"]
+
+
+def test_rotation_needs_repeat_and_two_people(mgr: TaskManager) -> None:
+    no_repeat = mgr.add("A", rotation=["person.a", "person.b"])
+    assert no_repeat["rotation"] == []
+    one_person = mgr.add("B", repeat={"unit": "day", "every": 1}, rotation=["person.a"])
+    assert one_person["rotation"] == []
+    outsider = mgr.add("C", assignees=["person.x"], repeat={"unit": "day", "every": 1}, rotation=["person.a", "person.b"])
+    assert outsider["assignees"] == ["person.a"]  # Zuständige Person muss in der Runde sein
+
+
+# ---------- Listen ----------
+def test_unknown_list_falls_back_to_default(mgr: TaskManager) -> None:
+    assert mgr.resolve_list("") == "general"
+    assert mgr.resolve_list("gibt es nicht") == "general"
