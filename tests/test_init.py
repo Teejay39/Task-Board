@@ -1,9 +1,13 @@
 """Smoke-Test: Integration einrichten, benutzen und wieder entladen."""
 from __future__ import annotations
 
+from unittest.mock import AsyncMock, patch
+
 from custom_components.task_board.const import DOMAIN
+from custom_components.task_board.manager import TaskManager
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 
 
 async def test_setup_and_unload(hass: HomeAssistant, config_entry) -> None:
@@ -39,3 +43,27 @@ async def test_config_flow_single_instance(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == "abort"
     assert result["reason"] == "single_instance_allowed"
+
+
+async def test_first_check_waits_for_home_assistant_start(hass: HomeAssistant, config_entry) -> None:
+    """Erinnerungen erst nach dem Start prüfen, sonst fehlen evtl. noch die Handy-Dienste."""
+    hass.set_state(CoreState.not_running)
+    with patch.object(TaskManager, "async_maintenance", AsyncMock()) as maintenance:
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+        maintenance.assert_not_called()
+
+        hass.set_state(CoreState.running)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        await hass.async_block_till_done()
+        maintenance.assert_called_once()
+
+
+async def test_maintenance_does_not_overlap(hass: HomeAssistant, config_entry) -> None:
+    mgr = TaskManager(hass, config_entry)
+    with patch.object(TaskManager, "_async_maintenance", AsyncMock()) as inner:
+        async with mgr._maintenance_lock:  # ein Lauf hängt noch
+            await mgr.async_maintenance()
+        inner.assert_not_called()
+        await mgr.async_maintenance()
+        inner.assert_called_once()

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from custom_components.task_board.const import CONF_LISTS
 from custom_components.task_board.manager import TaskManager, _clean_repeat, slugify
 from homeassistant.core import HomeAssistant
 
@@ -29,8 +30,12 @@ def _next_due(mgr: TaskManager, due: str | None, **repeat) -> str:
         ("2026-03-10", {"unit": "week", "every": 2}, "2026-03-24"),
         ("2026-03-10", {"unit": "month"}, "2026-04-10"),
         ("2026-03-10", {"unit": "year"}, "2027-03-10"),
-        # Monatsende: 31. Januar + 1 Monat = 28. Februar
-        ("2026-01-31", {"unit": "month"}, "2026-03-28"),
+        # Monatsende: überfällig seit 31. Januar -> 28. Februar ist vorbei -> wieder am 31. (nicht am 28.)
+        ("2026-01-31", {"unit": "month"}, "2026-03-31"),
+        # gemerkter Monatstag: nach dem 28. Februar geht es am 31. weiter
+        ("2026-02-28", {"unit": "month", "day": 31}, "2026-03-31"),
+        # Schaltjahr: 29. Februar -> im nächsten Jahr 28. Februar
+        ("2024-02-29", {"unit": "year"}, "2027-02-28"),
         # überfällig: so lange weiterzählen, bis der Termin nicht mehr in der Vergangenheit liegt
         ("2026-02-20", {"unit": "week"}, "2026-03-13"),
         ("2026-03-03", {"unit": "week"}, "2026-03-10"),
@@ -60,6 +65,11 @@ def test_next_due(mgr: TaskManager, due, repeat, expected) -> None:
         ({"unit": "day", "every": 1000}, {"unit": "day", "every": 365}),
         ({"unit": "week", "every": "2", "from": "due"}, {"unit": "week", "every": 2}),
         ({"unit": "week", "every": 2, "from": "done"}, {"unit": "week", "every": 2, "from": "done"}),
+        # Monatstag nur bei Monat/Jahr ab Fälligkeit
+        ({"unit": "month", "every": 1, "day": 31}, {"unit": "month", "every": 1, "day": 31}),
+        ({"unit": "month", "every": 1, "day": 40}, {"unit": "month", "every": 1}),
+        ({"unit": "week", "every": 1, "day": 31}, {"unit": "week", "every": 1}),
+        ({"unit": "month", "every": 1, "day": 31, "from": "done"}, {"unit": "month", "every": 1, "from": "done"}),
     ],
 )
 def test_clean_repeat(raw, expected) -> None:
@@ -103,6 +113,37 @@ async def test_done_without_repeat_has_no_follow_up(hass: HomeAssistant, mgr: Ta
     assert len(mgr.tasks) == 1
 
 
+async def test_monthly_on_31st_keeps_its_day(hass: HomeAssistant, mgr: TaskManager, freezer) -> None:
+    """31. Januar -> 28. Februar -> 31. März -> 30. April -> 31. Mai (früher: dauerhaft am 28.)."""
+    freezer.move_to("2026-01-31 12:00:00")
+    task = mgr.add("Miete", due="2026-01-31", repeat={"unit": "month", "every": 1})
+    dues = []
+    for _ in range(4):
+        freezer.move_to(f"{task['due']} 12:00:00")
+        mgr.set_done(task["id"], True)
+        task = mgr.tasks[task["next_id"]]
+        dues.append(task["due"])
+    await hass.async_block_till_done()
+    assert dues == ["2026-02-28", "2026-03-31", "2026-04-30", "2026-05-31"]
+
+
+def test_edit_keeps_month_day_unless_date_changes(mgr: TaskManager) -> None:
+    task = mgr.add("Miete", due="2026-04-30", repeat={"unit": "month", "every": 1, "day": 31})
+    # Karte schickt die Wiederholung ohne Monatstag mit: bleibt erhalten
+    mgr.update(task["id"], title="Miete zahlen", repeat={"unit": "month", "every": 1})
+    assert task["repeat"]["day"] == 31
+    # neues Datum: neuer Monatstag
+    mgr.update(task["id"], due="2026-05-15", repeat={"unit": "month", "every": 1})
+    assert "day" not in task["repeat"]
+    assert mgr._next_due(task) == "2026-06-15"
+
+
+def test_no_dateutil_needed() -> None:
+    import custom_components.task_board.manager as manager_module
+
+    assert "dateutil" not in open(manager_module.__file__, encoding="utf-8").read()
+
+
 # ---------- Reihum ----------
 async def test_rotation_passes_to_next_person(hass: HomeAssistant, mgr: TaskManager) -> None:
     rotation = ["person.a", "person.b", "person.c"]
@@ -128,6 +169,19 @@ def test_rotation_needs_repeat_and_two_people(mgr: TaskManager) -> None:
 
 
 # ---------- Listen ----------
+async def test_follow_up_in_deleted_list_does_not_recreate_it(hass: HomeAssistant, mgr: TaskManager, config_entry) -> None:
+    hass.config_entries.async_update_entry(config_entry, options={CONF_LISTS: ["Küche"]})
+    task = mgr.add("Abwaschen", due="2026-03-10", repeat={"unit": "day", "every": 1}, list_id="Küche")
+    assert task["list"] == "kueche"
+
+    hass.config_entries.async_update_entry(config_entry, options={CONF_LISTS: []})  # Liste gelöscht
+    mgr.set_done(task["id"], True)
+    await hass.async_block_till_done()
+
+    assert config_entry.options[CONF_LISTS] == []  # früher: neue Liste „kueche“
+    assert mgr.tasks[task["next_id"]]["list"] == "general"
+
+
 def test_unknown_list_falls_back_to_default(mgr: TaskManager) -> None:
     assert mgr.resolve_list("") == "general"
     assert mgr.resolve_list("gibt es nicht") == "general"
