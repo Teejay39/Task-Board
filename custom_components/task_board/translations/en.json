@@ -24,7 +24,7 @@
           "remind_on_due_day": "Additional reminder on the due date",
           "remind_overdue_daily": "Remind daily while a task is overdue",
           "notify_on_assign": "Notify a person when a task is assigned to them",
-          "notify_on_done": "Notify the creator when someone else completes the task",
+          "notify_on_done": "Notify the creator and assignees when someone else completes the task",
           "persons": "People to choose from (empty = all)",
           "lists": "Lists"
         },

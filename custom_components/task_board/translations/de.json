@@ -24,7 +24,7 @@
           "remind_on_due_day": "Zusätzliche Erinnerung am Fälligkeitstag",
           "remind_overdue_daily": "Täglich erinnern, solange eine Aufgabe überfällig ist",
           "notify_on_assign": "Person benachrichtigen, wenn ihr eine Aufgabe zugewiesen wird",
-          "notify_on_done": "Ersteller benachrichtigen, wenn jemand anderes die Aufgabe erledigt",
+          "notify_on_done": "Ersteller und Zuständige benachrichtigen, wenn jemand anderes die Aufgabe erledigt",
           "persons": "Personen zur Auswahl (leer = alle)",
           "lists": "Listen"
         },
