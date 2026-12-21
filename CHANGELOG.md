@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.7
+
+- **Fixed:** After an update you no longer have to reload the cards by hand. Home Assistant keeps its start page in the browser, and that page still pointed at the old card file. It now points at a small loader that is never cached and always fetches the current card. Dashboards that stay open, such as a wall tablet, reload by themselves once Home Assistant is back, but not while someone is typing, has a dialog open or is editing the dashboard. The **Reload** button only appears if that did not help. (The update to this version may need the button one last time, because the old card is still in the browser.)
+
 ## 0.9.6
 
 - **Fixed:** A mini display with **Hide when there is nothing to do** could stay hidden although there were tasks again, until the page was reloaded. Home Assistant takes hidden cards out of the page, which also stopped their updates. The display now keeps listening while hidden and comes back as soon as there is something to do. It also no longer hides for a moment while the page is still loading.

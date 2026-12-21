@@ -1,7 +1,61 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.9.6";
+const CARD_VERSION = "0.9.7";
+
+/* ===================== Automatisch neu laden nach einem Update =====================
+   Eine offene Seite (z. B. Wandtablet) behält sonst die alte Karte. Nach jeder (Wieder-)Verbindung wird die Version
+   der Integration abgefragt; ist sie neuer, lädt die Seite einmal neu, sobald es niemanden stört. */
+const RELOAD_KEY = "task-board-reloaded-for";
+const liveCards = new Set(); // Karten, die gerade auf der Seite sind
+let watchedConnection = null;
+let versionTimer = null;
+let reloadTimer = null;
+let lastInput = 0;
+for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+
+const isNewer = (a, b) => {
+  const [x, y] = [a, b].map((v) => String(v || "").split(".").map((n) => parseInt(n, 10) || 0));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+/* Schon einmal für diese Version neu geladen? Ohne Speicher lieber nie automatisch, sonst droht eine Endlosschleife */
+const reloadTried = (version) => {
+  try { return sessionStorage.getItem(RELOAD_KEY) === version; } catch (e) { return true; }
+};
+/* Nicht mitten in einer Eingabe, einem offenen Dialog oder beim Bearbeiten des Dashboards */
+const reloadDisturbs = () => {
+  if (![...liveCards].some((c) => c.isConnected)) return true; // andere Seite, z. B. Einstellungen
+  if (Date.now() - lastInput < 10000) return true;
+  if (new URLSearchParams(location.search).has("edit") || history.state?.dialog) return true;
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) && el.type !== "checkbox") return true;
+  return [...liveCards].some((c) => c.hasUnsavedInput?.());
+};
+const reloadWhenIdle = (version) => {
+  clearTimeout(reloadTimer);
+  if (reloadTried(version)) return;
+  if (reloadDisturbs()) { reloadTimer = setTimeout(() => reloadWhenIdle(version), 3000); return; }
+  try { sessionStorage.setItem(RELOAD_KEY, version); } catch (e) { return; }
+  location.reload();
+};
+/* Startet Home Assistant noch, kennt es den Befehl noch nicht: dann etwas später noch einmal fragen */
+const checkVersion = async (connection, tries = 60) => {
+  clearTimeout(versionTimer);
+  try {
+    const { version } = await connection.sendMessagePromise({ type: "task_board/version" });
+    if (isNewer(version, CARD_VERSION)) reloadWhenIdle(version);
+  } catch (e) {
+    if (tries > 0) versionTimer = setTimeout(() => checkVersion(connection, tries - 1), 5000);
+  }
+};
+const watchVersion = (connection) => {
+  if (!connection || watchedConnection === connection) return;
+  watchedConnection = connection;
+  connection.addEventListener("ready", () => checkVersion(connection));
+  checkVersion(connection);
+};
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -298,11 +352,18 @@ class TaskBoardCard extends HTMLElement {
     this._renderPersons();
     this._applyLanguage();
     this._ensureSubscribed();
+    watchVersion(hass.connection);
   }
 
-  connectedCallback() { this._ensureSubscribed(); }
+  connectedCallback() { liveCards.add(this); this._ensureSubscribed(); }
+
+  /* Angefangene Aufgabe oder noch mögliches "Rückgängig": dann nicht automatisch neu laden */
+  hasUnsavedInput() {
+    return !!(this._editing || this._title?.value.trim() || this._notes?.value.trim() || (this._undo && !this._undo.hidden));
+  }
 
   disconnectedCallback() {
+    liveCards.delete(this);
     if (this._unsub) { this._unsub(); this._unsub = null; }
     clearTimeout(this._undoTimer);
   }
@@ -1015,10 +1076,10 @@ class TaskBoardCard extends HTMLElement {
     this._renderUpdateBar();
   }
 
-  /* Der Browser hat eine ältere Karte geladen als die Integration mitbringt: zum Neuladen auffordern */
+  /* Nur falls das automatische Neuladen nicht geholfen hat: zum Neuladen auffordern */
   _renderUpdateBar() {
     if (!this._updateBar) return;
-    const stale = !!this._serverVersion && this._serverVersion !== CARD_VERSION;
+    const stale = isNewer(this._serverVersion, CARD_VERSION) && reloadTried(this._serverVersion);
     this._updateBar.hidden = !stale;
     if (!stale) return;
     this._updateBar.replaceChildren(
@@ -1244,6 +1305,7 @@ class TaskBoardBadge extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._ensureSubscribed();
+    watchVersion(hass.connection);
     this._ensureTexts();
     this._render();
   }
@@ -1252,10 +1314,10 @@ class TaskBoardBadge extends HTMLElement {
   set preview(v) { this._preview = !!v; this._render(); }
   get preview() { return !!this._preview; }
 
-  connectedCallback() { this._ensureSubscribed(); }
+  connectedCallback() { liveCards.add(this); this._ensureSubscribed(); }
   /* Selbst ausgeblendet: Verbindung halten (ältere HA-Versionen nehmen ausgeblendete Karten aus dem DOM),
      damit die Karte zurückkommt, sobald es wieder etwas zu tun gibt */
-  disconnectedCallback() { if (this._unsub && !this.hidden) { this._unsub(); this._unsub = null; } }
+  disconnectedCallback() { liveCards.delete(this); if (this._unsub && !this.hidden) { this._unsub(); this._unsub = null; } }
 
   async _ensureSubscribed() {
     if (this._unsub || this._subscribing || !this._hass || !(this.isConnected || this.hidden)) return;

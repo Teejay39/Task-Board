@@ -31,6 +31,8 @@ EVENT_REMINDER = f"{DOMAIN}_reminder"
 
 PLATFORMS = ["sensor", "todo", "calendar"]
 
-FRONTEND_VERSION = "0.9.6"
+FRONTEND_VERSION = "0.9.7"
 CARD_URL = "/task_board_static/task-board-card.js"
+# Unter /api/, weil der Service Worker von Home Assistant dort nie etwas zwischenspeichert
+LOADER_URL = "/api/task_board/card.js"
 TEXTS_URL = "/task_board_static/translations"
