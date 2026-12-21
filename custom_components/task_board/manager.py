@@ -596,11 +596,16 @@ class TaskManager:
             )
 
     def _notify_done(self, task, actor) -> None:
-        creator = task.get("created_by")
-        if not self._opt(CONF_NOTIFY_DONE, True) or not creator or creator == actor:
+        """Ersteller und Zuständige informieren, wenn jemand anderes die Aufgabe erledigt hat."""
+        if not self._opt(CONF_NOTIFY_DONE, True):
+            return
+        # ohne Person (z. B. Sprachbefehl) bekommen alle eine Nachricht mit Hinweis darauf
+        recipients = [task["created_by"]] if task.get("created_by") else []
+        recipients = [p for p in dict.fromkeys(recipients + task["assignees"]) if p != actor]
+        if not recipients:
             return
         self.hass.async_create_task(
-            self._async_notify([creator], task, "done", who=self.person_name(actor))
+            self._async_notify(recipients, task, "done", who=self.person_name(actor))
         )
 
     async def _async_remind(self, task, due_date, today, kind: str) -> None:  # due_date darf None sein (snooze)

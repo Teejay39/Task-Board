@@ -185,3 +185,43 @@ async def test_follow_up_in_deleted_list_does_not_recreate_it(hass: HomeAssistan
 def test_unknown_list_falls_back_to_default(mgr: TaskManager) -> None:
     assert mgr.resolve_list("") == "general"
     assert mgr.resolve_list("gibt es nicht") == "general"
+
+
+# ---------- Benachrichtigung beim Erledigen ----------
+@pytest.mark.parametrize(
+    ("created_by", "assignees", "actor", "expected"),
+    [
+        # jemand anderes erledigt: Zuständige und Ersteller erfahren es
+        ("person.till", ["person.anna"], "person.ben", ["person.till", "person.anna"]),
+        # Zuständige erledigt selbst: nur der Ersteller
+        ("person.till", ["person.anna"], "person.anna", ["person.till"]),
+        # mehrere Zuständige: die anderen erfahren es, niemand doppelt
+        ("person.anna", ["person.anna", "person.ben"], "person.ben", ["person.anna"]),
+        # ohne Person (z. B. Sprachbefehl): alle bekommen eine Nachricht
+        ("person.till", ["person.anna"], None, ["person.till", "person.anna"]),
+        (None, ["person.anna"], "person.anna", None),
+    ],
+)
+async def test_done_notifies_others(
+    hass: HomeAssistant, mgr: TaskManager, created_by, assignees, actor, expected
+) -> None:
+    task = mgr.add("Müll rausbringen", assignees=assignees, actor=created_by)
+    sent = []
+
+    async def fake_notify(person_ids, task, kind, **ctx):
+        sent.append((list(person_ids), kind))
+
+    mgr._async_notify = fake_notify
+    mgr.set_done(task["id"], True, actor)
+    await hass.async_block_till_done()
+    assert sent == ([(expected, "done")] if expected else [])
+
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_done_without_person_is_plain(lang) -> None:
+    from custom_components.task_board.i18n import build_notification
+
+    title, text = build_notification(lang, "done", {"title": "Müll"}, who=None)
+    assert "Müll" in title
+    assert text == "Müll"  # keine Zusatzzeile, nur der Aufgabentitel als Fallback

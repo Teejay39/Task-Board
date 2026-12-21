@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4
+
+- **New:** When someone else completes a task, the people it is assigned to now get a push notification too ("✅ Done: Take out the trash · By Anna"), not only the creator. Whoever completed it gets nothing, and nobody gets it twice. If no person is known, for example after a voice command, the creator and assignees get the plain "✅ Done: …" message. The existing option **Notify the creator and assignees when someone else completes the task** turns it off.
+
 ## 0.9.3
 
 - **Fixed:** Monthly and yearly tasks keep their day. A task due on the 31st used to move to the 28th after February and stay there. It now remembers its day: 31 Jan → 28 Feb → 31 Mar → 30 Apr. The same goes for 29 February in yearly tasks. Tasks that already moved to an earlier day stay on it; set the date once to fix them.
