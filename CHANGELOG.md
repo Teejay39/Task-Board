@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5
+
+- **New:** The mini display can hide itself when there is nothing to do. Turn on **Hide when there is nothing to do** in the editor (or `hide_when_empty: true`). It then disappears as long as it would say "All done ✓", "Nothing overdue ✓" or "Nothing in the next … days ✓", and comes back by itself as soon as there is a task again. While you edit the dashboard it stays visible so you can still find and change it. Off by default.
+
 ## 0.9.4
 
 - **New:** When someone else completes a task, the people it is assigned to now get a push notification too ("✅ Done: Take out the trash · By Anna"), not only the creator. Whoever completed it gets nothing, and nobody gets it twice. If no person is known, for example after a voice command, the creator and assignees get the plain "✅ Done: …" message. The existing option **Notify the creator and assignees when someone else completes the task** turns it off.

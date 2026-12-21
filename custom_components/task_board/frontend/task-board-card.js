@@ -1,7 +1,7 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
 /* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.9.4";
+const CARD_VERSION = "0.9.5";
 
 /* ===================== Texte =====================
    Die Texte liegen in translations/<sprache>.json (de.json, en.json, ...).
@@ -1177,9 +1177,10 @@ class TaskBoardCardEditor extends HTMLElement {
 
 /* ===================== Mini-Anzeige (Badge) =====================
    Winzige, rein anzeigende Karte: "3 offen · 1 überfällig". Optional mit Tippen-Aktion (z. B. die große Karte öffnen). */
-const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", items: 3, show_persons: true, days: 0, show_undated: true, language: "auto" };
+const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", items: 3, show_persons: true, days: 0, show_undated: true, hide_when_empty: false, language: "auto" };
 
 const BADGE_STYLE = `
+  :host([hidden]) { display: none !important; }
   [hidden] { display: none !important; }
   ha-card { display: flex; align-items: center; padding: 0 14px; min-height: 52px; box-sizing: border-box; }
   ha-card > div { flex: 1 1 auto; min-width: 0; }
@@ -1242,6 +1243,10 @@ class TaskBoardBadge extends HTMLElement {
     this._ensureTexts();
     this._render();
   }
+
+  /* Im Bearbeiten-Modus setzt HA preview = true: dann bleibt eine leere Anzeige sichtbar */
+  set preview(v) { this._preview = !!v; this._render(); }
+  get preview() { return !!this._preview; }
 
   connectedCallback() { this._ensureSubscribed(); }
   disconnectedCallback() { if (this._unsub) { this._unsub(); this._unsub = null; } }
@@ -1350,6 +1355,14 @@ class TaskBoardBadge extends HTMLElement {
     this._render();
   }
 
+  /* Ausblenden: HA (hui-card) achtet auf `hidden` und das Ereignis card-visibility-changed,
+     damit im Abschnitts-Layout keine leere Lücke bleibt */
+  _setHidden(hide) {
+    if (this.hidden === hide) return;
+    this.hidden = hide;
+    this.dispatchEvent(new CustomEvent("card-visibility-changed", { bubbles: true, composed: true, detail: { value: !hide } }));
+  }
+
   _tapAction() {
     const a = this._cfg.tap_action;
     return a && typeof a === "object" && a.action && a.action !== "none" ? a : null;
@@ -1366,6 +1379,8 @@ class TaskBoardBadge extends HTMLElement {
     if (!this._body || !this._hass || !TR.en) return;
     const { open, overdue, next } = this._counts();
     const show = this._cfg.show;
+    // Nichts zu tun: auf Wunsch ganz ausblenden (im Karten-Editor bleibt die Vorschau sichtbar)
+    this._setHidden(this._cfg.hide_when_empty === true && !this.preview && !(show === "overdue" ? overdue : open));
     const parts = [];
     if (show === "overdue") {
       parts.push(overdue ? h("span", { class: "late", text: this._t("badge_overdue", { n: overdue }) }) : h("span", { text: this._t("badge_no_overdue") }));
@@ -1420,6 +1435,7 @@ class TaskBoardBadgeEditor extends HTMLElement {
       { name: "show_undated", selector: { boolean: {} } },
       { name: "items", selector: { number: { min: 0, max: 10, step: 1, mode: "box" } } },
       { name: "show_persons", selector: { boolean: {} } },
+      { name: "hide_when_empty", selector: { boolean: {} } },
       { name: "icon", selector: { icon: {} } },
       { name: "tap_action", selector: { ui_action: {} } },
     ];
