@@ -599,10 +599,9 @@ class TaskManager:
         """Ersteller und Zuständige informieren, wenn jemand anderes die Aufgabe erledigt hat."""
         if not self._opt(CONF_NOTIFY_DONE, True):
             return
+        # ohne Person (z. B. Sprachbefehl) bekommen alle eine Nachricht mit Hinweis darauf
         recipients = [task["created_by"]] if task.get("created_by") else []
-        if actor:  # wer erledigt hat, ist nur bekannt, wenn es eine Person gibt
-            recipients += task["assignees"]
-        recipients = [p for p in dict.fromkeys(recipients) if p != actor]
+        recipients = [p for p in dict.fromkeys(recipients + task["assignees"]) if p != actor]
         if not recipients:
             return
         self.hass.async_create_task(

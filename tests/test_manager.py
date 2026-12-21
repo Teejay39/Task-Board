@@ -197,8 +197,8 @@ def test_unknown_list_falls_back_to_default(mgr: TaskManager) -> None:
         ("person.till", ["person.anna"], "person.anna", ["person.till"]),
         # mehrere Zuständige: die anderen erfahren es, niemand doppelt
         ("person.anna", ["person.anna", "person.ben"], "person.ben", ["person.anna"]),
-        # unbekannt, wer erledigt hat: Zuständige nicht anschreiben (könnten es selbst gewesen sein)
-        ("person.till", ["person.anna"], None, ["person.till"]),
+        # ohne Person (z. B. Sprachbefehl): alle bekommen eine Nachricht
+        ("person.till", ["person.anna"], None, ["person.till", "person.anna"]),
         (None, ["person.anna"], "person.anna", None),
     ],
 )
@@ -215,3 +215,11 @@ async def test_done_notifies_others(
     mgr.set_done(task["id"], True, actor)
     await hass.async_block_till_done()
     assert sent == ([(expected, "done")] if expected else [])
+
+
+@pytest.mark.parametrize(("lang", "line"), [("de", "Ohne Person erledigt"), ("en", "Completed without a person")])
+def test_done_without_person_says_so(lang, line) -> None:
+    from custom_components.task_board.i18n import build_notification
+
+    _title, text = build_notification(lang, "done", {"title": "Müll"}, who=None)
+    assert line in text
