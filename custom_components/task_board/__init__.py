@@ -6,10 +6,11 @@ from datetime import timedelta
 from pathlib import Path
 
 import voluptuous as vol
+from aiohttp import web
 
 from homeassistant.components import websocket_api
 from homeassistant.components.frontend import add_extra_js_url
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
@@ -19,7 +20,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CARD_URL, DOMAIN, FRONTEND_VERSION, PLATFORMS, SIGNAL_UPDATED, TEXTS_URL
+from .const import CARD_URL, DOMAIN, FRONTEND_VERSION, LOADER_URL, PLATFORMS, SIGNAL_UPDATED, TEXTS_URL
 from .manager import PRIORITIES, REPEAT_UNITS, TaskManager
 
 DUE = vol.Any(None, cv.string)
@@ -43,6 +44,24 @@ def _file_hash(path: Path) -> str:
     return hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()[:8]
 
 
+class CardLoaderView(HomeAssistantView):
+    """Winziges Skript mit fester Adresse, das immer die aktuelle Karte lädt.
+
+    Home Assistant merkt sich im Browser die Startseite samt der darin eingetragenen Skript-Adressen.
+    Stünde dort die Karte mit Versionsnummer, käme nach einem Update erst einmal wieder die alte.
+    """
+
+    url = LOADER_URL
+    name = "api:task_board:card"
+    requires_auth = False  # Skripte lädt der Browser ohne Anmeldung (wie die Karte selbst)
+
+    def __init__(self, card_url: str) -> None:
+        self._body = f'import "{card_url}";\n'
+
+    async def get(self, request: web.Request) -> web.Response:
+        return web.Response(text=self._body, content_type="text/javascript", headers={"Cache-Control": "no-store"})
+
+
 def _manager(hass: HomeAssistant) -> TaskManager:
     mgr = hass.data.get(DOMAIN)
     if mgr is None:
@@ -62,6 +81,13 @@ def _actor(hass: HomeAssistant, connection) -> str | None:
 
 
 # ---------------------------- WebSocket-API für die Karte ----------------------------
+@websocket_api.websocket_command({vol.Required("type"): "task_board/version"})
+@callback
+def ws_version(hass, connection, msg):
+    """Damit erkennt eine offene Seite nach einem Neustart, dass es eine neue Karte gibt."""
+    connection.send_result(msg["id"], {"version": FRONTEND_VERSION})
+
+
 @websocket_api.websocket_command({vol.Required("type"): "task_board/subscribe"})
 @callback
 def ws_subscribe(hass, connection, msg):
@@ -191,11 +217,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         ]
     )
     # Karte wird automatisch in jedes Dashboard geladen – keine Ressource nötig.
-    # Der Datei-Hash in der URL sorgt dafür, dass der Browser nach jeder Änderung die neue Datei lädt.
+    # Eingetragen wird nur der Lader; er verweist auf die Karte mit Datei-Hash, also nach jeder Änderung auf die neue Datei.
     digest = await hass.async_add_executor_job(_file_hash, card_file)
-    add_extra_js_url(hass, f"{CARD_URL}?v={FRONTEND_VERSION}-{digest}")
+    hass.http.register_view(CardLoaderView(f"{CARD_URL}?v={FRONTEND_VERSION}-{digest}"))
+    add_extra_js_url(hass, LOADER_URL)
 
-    for command in (ws_subscribe, ws_lists, ws_add, ws_update, ws_set_done, ws_delete, ws_restore):
+    for command in (ws_version, ws_subscribe, ws_lists, ws_add, ws_update, ws_set_done, ws_delete, ws_restore):
         websocket_api.async_register_command(hass, command)
 
     async def handle_add_task(call: ServiceCall) -> None:
