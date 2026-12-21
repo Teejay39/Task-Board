@@ -16,6 +16,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CARD_URL, DOMAIN, FRONTEND_VERSION, PLATFORMS, SIGNAL_UPDATED, TEXTS_URL
@@ -273,7 +274,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(
         async_track_time_interval(hass, mgr.async_maintenance, timedelta(minutes=15))
     )
-    await mgr.async_maintenance()  # direkt beim Start prüfen; aktualisiert auch offene Karten
+    # Erste Prüfung erst, wenn Home Assistant ganz gestartet ist: vorher sind die
+    # Benachrichtigungsdienste der Handys (mobile_app) evtl. noch nicht da und Erinnerungen gingen verloren.
+    # Läuft Home Assistant schon (z. B. Neuladen nach geänderten Optionen), geht es sofort los.
+    async def _first_check(_hass: HomeAssistant) -> None:
+        await mgr.async_maintenance()  # aktualisiert auch offene Karten
+
+    entry.async_on_unload(async_at_started(hass, _first_check))
     return True
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.3
+
+- **Fixed:** Monthly and yearly tasks keep their day. A task due on the 31st used to move to the 28th after February and stay there. It now remembers its day: 31 Jan → 28 Feb → 31 Mar → 30 Apr. The same goes for 29 February in yearly tasks. Tasks that already moved to an earlier day stay on it; set the date once to fix them.
+- **Fixed:** Completing a repeating task from a deleted list no longer creates that list again (it came back under its internal name, e.g. "kueche"). The next round goes to the general list.
+- **Fixed:** Reminders could get lost after a restart. The first check now waits until Home Assistant has fully started, so the phones' notification services are ready. Two checks can no longer run at the same time, which could send a reminder twice when a notification service was very slow.
+- **Changed:** The integration no longer uses `python-dateutil`, which it did not declare. Nothing changes for you.
+
 ## 0.9.2
 
 - **Changed:** Shorter push notifications. The motivational line below the title is gone ("Today's the day – go get it! 💪" and similar). For due today, tomorrow and soon, the date with weekday now comes right after the title. The remaining lines are short facts: "Open since yesterday" / "Open for 4 days", "Reminder as requested", "Anna did the last round", "By Anna". German texts were shortened the same way.

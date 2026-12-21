@@ -1,14 +1,14 @@
 """Aufgabenverwaltung: Speicherung, Wiederholungen, Aufräumen, Benachrichtigungen."""
 from __future__ import annotations
 
+import asyncio
+import calendar
 import logging
 import re
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
-
-from dateutil.relativedelta import relativedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -47,6 +47,7 @@ from .i18n import action_labels, build_notification, general_list_name, resolve_
 _LOGGER = logging.getLogger(__name__)
 
 REPEAT_UNITS = {"day": "days", "week": "weeks", "month": "months", "year": "years"}
+MONTHS_PER_UNIT = {"month": 1, "year": 12}
 PRIORITIES = ("low", "normal", "high")
 HISTORY_DAYS = 365  # so lange werden erledigte Aufgaben für die Auswertung gezählt
 HISTORY_MAX = 5000
@@ -63,7 +64,7 @@ TASK_DEFAULTS: dict[str, Any] = {
     "notified": False,  # Vorab-Erinnerung gesendet
     "notified_due": False,  # Erinnerung am Fälligkeitstag gesendet
     "last_overdue": None,  # Datum der letzten Überfällig-Meldung
-    "repeat": None,  # {"unit": "day|week|month|year", "every": n, "from": "done" (optional: ab Erledigung zählen)}
+    "repeat": None,  # {"unit": "day|week|month|year", "every": n, "from": "done" (optional), "day": 1–31 (optional)}
     "next_id": None,  # Folgeaufgabe, die beim Erledigen erzeugt wurde
     "notes": "",
     "priority": "normal",  # low | normal | high
@@ -94,7 +95,31 @@ def _clean_repeat(value: Any) -> dict[str, Any] | None:
     cleaned: dict[str, Any] = {"unit": value["unit"], "every": max(1, min(every, 365))}
     if value.get("from") == "done":  # Standard (ab Fälligkeit) wird nicht gespeichert
         cleaned["from"] = "done"
+    elif cleaned["unit"] in MONTHS_PER_UNIT:
+        # Ursprünglicher Monatstag (z. B. 31), damit „monatlich am 31.“ nach dem Februar wieder am 31. landet
+        try:
+            day = int(value.get("day") or 0)
+        except (TypeError, ValueError):
+            day = 0
+        if 1 <= day <= 31:
+            cleaned["day"] = day
     return cleaned
+
+
+def _add_months(start: date, months: int, day: int) -> date:
+    """Monate addieren; der Tag wird auf das Monatsende begrenzt (31. -> 30. / 28. / 29.)."""
+    years, month_index = divmod(start.month - 1 + months, 12)
+    year, month = start.year + years, month_index + 1
+    return date(year, month, min(day, calendar.monthrange(year, month)[1]))
+
+
+def _step(start: date, repeat: dict[str, Any], times: int, day: int) -> date:
+    """start + times × Wiederholungsschritt."""
+    every = repeat["every"] * times
+    unit = repeat["unit"]
+    if unit in MONTHS_PER_UNIT:
+        return _add_months(start, every * MONTHS_PER_UNIT[unit], day)
+    return start + timedelta(days=every * (7 if unit == "week" else 1))
 
 
 def _normalize(raw: dict[str, Any]) -> dict[str, Any]:
@@ -146,6 +171,7 @@ class TaskManager:
         self._store: Store = Store(hass, STORAGE_VERSION, DOMAIN)
         self.tasks: dict[str, dict[str, Any]] = {}
         self.history: list[dict[str, Any]] = []  # erledigte Aufgaben: {"id", "by", "at"}
+        self._maintenance_lock = asyncio.Lock()
 
     # ---------- Einstellungen (live aus den Optionen) ----------
     def _opt(self, key: str, default: Any) -> Any:
@@ -370,6 +396,7 @@ class TaskManager:
         if task is None:
             return False
         before = set(task["assignees"])
+        due_before = task["due"]
         for key in ("title", "due", "assignees", "repeat", "notes", "priority", "category", "rotation", "list"):
             if key not in fields:
                 continue
@@ -378,6 +405,16 @@ class TaskManager:
                 value = value.strip()
             elif key == "repeat":
                 value = _clean_repeat(value)
+                old = task["repeat"] or {}
+                if (
+                    value
+                    and "day" not in value
+                    and old.get("day")
+                    and old.get("unit") == value["unit"]
+                    and value.get("from") != "done"
+                    and fields.get("due", due_before) == due_before
+                ):
+                    value["day"] = old["day"]  # Monatstag bleibt, solange das Datum nicht geändert wird
             elif key == "rotation":
                 value = list(dict.fromkeys(str(p) for p in value or []))
             elif key == "list":
@@ -393,6 +430,9 @@ class TaskManager:
                 if key in ("due", "assignees"):  # Erinnerungen neu planen
                     task["notified"] = task["notified_due"] = False
                     task["last_overdue"] = task["snooze_until"] = None
+                if key == "due" and task["repeat"] and "day" in task["repeat"] and "repeat" not in fields:
+                    # neues Datum = neuer Monatstag
+                    task["repeat"] = {k: v for k, v in task["repeat"].items() if k != "day"}
         _apply_rotation(task)
         if set(task["assignees"]) != before:  # Erinnerungen für den neuen Zuständigen neu planen
             task["notified"] = task["notified_due"] = False
@@ -424,13 +464,13 @@ class TaskManager:
                     task["title"],
                     self._next_due(task),
                     _next_in_rotation(task),
-                    task["repeat"],
+                    self._follow_up_repeat(task),
                     task["created_by"],
                     task["notes"],
                     task["priority"],
                     task["category"],
                     task["rotation"],
-                    task["list"],
+                    self.list_of(task),  # gelöschte Liste -> Standardliste (nicht neu anlegen)
                 )
                 task["next_id"] = follow_up["id"]
             self._notify_done(task, actor)
@@ -464,19 +504,31 @@ class TaskManager:
         self._changed()
         return True
 
+    def _anchor_day(self, task: dict[str, Any]) -> int:
+        """Monatstag, an dem eine monatliche/jährliche Aufgabe fällig sein soll."""
+        return task["repeat"].get("day") or (self._due_date(task) or dt_util.now().date()).day
+
+    def _follow_up_repeat(self, task: dict[str, Any]) -> dict[str, Any]:
+        """Wiederholung der Folgeaufgabe: merkt sich den ursprünglichen Monatstag."""
+        repeat = dict(task["repeat"])
+        if repeat["unit"] in MONTHS_PER_UNIT and repeat.get("from") != "done" and self._due_date(task):
+            repeat["day"] = self._anchor_day(task)
+        return repeat
+
     def _next_due(self, task: dict[str, Any]) -> str:
         """Nächster Termin einer wiederkehrenden Aufgabe (nie in der Vergangenheit)."""
         repeat = task["repeat"]
-        step = relativedelta(**{REPEAT_UNITS[repeat["unit"]]: repeat["every"]})
         today = dt_util.now().date()
         if repeat.get("from") == "done":  # „X Tage nach dem Erledigen“: ab heute zählen
-            nxt = today + step
+            nxt = _step(today, repeat, 1, today.day)
         else:
-            nxt = (self._due_date(task) or today) + step
-            for _ in range(1000):
+            start = self._due_date(task) or today
+            day = self._anchor_day(task)
+            # immer vom Ausgangsdatum aus rechnen, damit der Monatstag nicht wandert
+            for times in range(1, 10000):
+                nxt = _step(start, repeat, times, day)
                 if nxt >= today:
                     break
-                nxt += step
         time_part = task["due"][10:] if task.get("due") and len(task["due"]) > 10 else ""
         return nxt.isoformat() + time_part
 
@@ -619,6 +671,12 @@ class TaskManager:
 
     # ---------- Hintergrundarbeit (alle 15 Minuten) ----------
     async def async_maintenance(self, _now: datetime | None = None) -> None:
+        if self._maintenance_lock.locked():  # vorheriger Lauf hängt noch (z. B. langsamer Dienst): nicht doppelt erinnern
+            return
+        async with self._maintenance_lock:
+            await self._async_maintenance()
+
+    async def _async_maintenance(self) -> None:
         now = dt_util.now()
         today = now.date()
         changed = False
