@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+
+- **Changed:** Shorter push notifications. The motivational line below the title is gone ("Today's the day – go get it! 💪" and similar). For due today, tomorrow and soon, the date with weekday now comes right after the title. The remaining lines are short facts: "Open since yesterday" / "Open for 4 days", "Reminder as requested", "Anna did the last round", "By Anna". German texts were shortened the same way.
+
 ## 0.9.1
 
 - **New:** The mini display has a time window. With `days: 30` (or **Only the next … days** in the editor) it only shows and counts tasks due within the next 30 days, plus everything overdue. `0`, the default, means no limit, as before. With the new option `show_undated` you decide whether tasks without a due date are still shown (default) or hidden. If nothing is due in the window, the display says "Nothing in the next 30 days".
