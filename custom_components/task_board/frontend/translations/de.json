@@ -158,5 +158,6 @@
   "repeat_after_done": "ab Erledigung",
   "badge_none_range": "Nichts in den nächsten {n} Tagen ✓",
   "ed_badge_days": "Nur die nächsten … Tage (0 = alle)",
-  "ed_badge_show_undated": "Aufgaben ohne Datum mitzählen"
+  "ed_badge_show_undated": "Aufgaben ohne Datum mitzählen",
+  "ed_badge_hide_when_empty": "Ausblenden, wenn nichts zu erledigen ist"
 }

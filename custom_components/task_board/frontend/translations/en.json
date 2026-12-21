@@ -158,5 +158,6 @@
   "repeat_after_done": "from completion",
   "badge_none_range": "Nothing in the next {n} days ✓",
   "ed_badge_days": "Only the next … days (0 = all)",
-  "ed_badge_show_undated": "Include tasks without a date"
+  "ed_badge_show_undated": "Include tasks without a date",
+  "ed_badge_hide_when_empty": "Hide when there is nothing to do"
 }
