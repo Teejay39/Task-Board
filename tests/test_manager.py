@@ -217,7 +217,7 @@ async def test_done_notifies_others(
     assert sent == ([(expected, "done")] if expected else [])
 
 
-@pytest.mark.parametrize(("lang", "line"), [("de", "Ohne Person erledigt"), ("en", "Completed without a person")])
+@pytest.mark.parametrize(("lang", "line"), [("de", "Von jemand anderem erledigt"), ("en", "Completed by someone else")])
 def test_done_without_person_says_so(lang, line) -> None:
     from custom_components.task_board.i18n import build_notification
 
