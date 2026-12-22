@@ -294,7 +294,7 @@ class TaskManager:
             "language": self._opt(CONF_LANGUAGE, DEFAULT_LANGUAGE),
             "default_due_days": DUE_OFFSETS.get(self._opt(CONF_DEFAULT_DUE, DEFAULT_DUE), 1),
             "stats": self.stats(),
-            "version": FRONTEND_VERSION,  # die Karte vergleicht damit, ob der Browser eine veraltete Version geladen hat
+            "version": FRONTEND_VERSION,  # nur noch für offene Karten bis v0.9.7, die damit ihren Hinweis zum Neuladen zeigen
         }
 
     # ---------- Statistik ----------
