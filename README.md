@@ -257,7 +257,7 @@ data:
 ## Troubleshooting
 
 **The card looks old after an update.** Restart Home Assistant after updating in HACS. Open dashboards then reload by themselves, as soon as
-nobody is typing or editing. Only if that did not help, a notice with a **Reload** button appears at the top of the card. If the card still looks old, reload the page with `Ctrl+Shift+R`
+nobody is typing or editing. If a card still looks old, reload the page with `Ctrl+Shift+R`
 (in the mobile app: *Settings → Companion app → Debugging → Reset frontend cache*).
 
 ## License

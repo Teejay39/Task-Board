@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.8
+
+- **Changed:** The notice "Task Board was updated. Please reload." and its **Reload** button are gone. The card notices an update in the background and reloads the page by itself, once per version, when nobody is typing, has the task form open or is editing the dashboard.
+- **Changed:** The card now reads its version from the address it was loaded from, so it can no longer get out of sync with the integration.
+- **Fixed:** If the card was also added by hand as a dashboard resource, it was loaded twice and caused an error in the browser log. The second copy is now ignored.
+
 ## 0.9.7
 
 - **Fixed:** After an update you no longer have to reload the cards by hand. Home Assistant keeps its start page in the browser, and that page still pointed at the old card file. It now points at a small loader that is never cached and always fetches the current card. Dashboards that stay open, such as a wall tablet, reload by themselves once Home Assistant is back, but not while someone is typing, has a dialog open or is editing the dashboard. The **Reload** button only appears if that did not help. (The update to this version may need the button one last time, because the old card is still in the browser.)

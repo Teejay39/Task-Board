@@ -1,7 +1,10 @@
 /* Task Board – Dashboard-Karte für Home Assistant (ohne externe Abhängigkeiten) */
 
-/* Muss zu FRONTEND_VERSION in const.py passen: damit erkennt die Karte, dass der Browser eine alte Version geladen hat */
-const CARD_VERSION = "0.9.7";
+/* Die Version kommt aus der Adresse, unter der die Karte geladen wurde (?v=<Version>-<Hash>). Damit erkennt sie, dass der
+   Browser eine alte Version geladen hat. Der Notfallwert gilt nur, wenn die Adresse keine Version trägt; er muss zu
+   FRONTEND_VERSION in const.py passen (ein Test prüft das). */
+const FALLBACK_VERSION = "0.9.8";
+const CARD_VERSION = new URL(import.meta.url).searchParams.get("v")?.match(/^\d+\.\d+\.\d+/)?.[0] || FALLBACK_VERSION;
 
 /* ===================== Automatisch neu laden nach einem Update =====================
    Eine offene Seite (z. B. Wandtablet) behält sonst die alte Karte. Nach jeder (Wieder-)Verbindung wird die Version
@@ -300,7 +303,6 @@ const STYLE = `
   .task.done { opacity: 0.65; }
   .task.done .title { text-decoration: line-through; }
   .empty { color: var(--secondary-text-color); padding: 8px 0; }
-  .update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--secondary-background-color); color: var(--primary-text-color); border: 1px solid var(--warning-color, #ff9800); }
   .rot { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--primary-text-color); cursor: pointer; }
   .rot input { width: 18px; height: 18px; accent-color: var(--primary-color); margin: 0; }
   .stats { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
@@ -357,9 +359,10 @@ class TaskBoardCard extends HTMLElement {
 
   connectedCallback() { liveCards.add(this); this._ensureSubscribed(); }
 
-  /* Angefangene Aufgabe oder noch mögliches "Rückgängig": dann nicht automatisch neu laden */
+  /* Aufgeklapptes Formular, angefangene Aufgabe oder noch mögliches "Rückgängig": dann nicht automatisch neu laden */
   hasUnsavedInput() {
-    return !!(this._editing || this._title?.value.trim() || this._notes?.value.trim() || (this._undo && !this._undo.hidden));
+    const typed = [this._title, this._time, this._category, this._listInput, this._notes].some((el) => el?.value.trim());
+    return !!(this._editing || this._expanded || this._dateTouched || this._selected.size || typed || (this._undo && !this._undo.hidden));
   }
 
   disconnectedCallback() {
@@ -387,7 +390,6 @@ class TaskBoardCard extends HTMLElement {
     this._langSetting = data.language || "auto";
     this._defaultDays = "default_due_days" in data ? data.default_due_days : 1;
     this._statData = data.stats || null;
-    this._serverVersion = data.version || null;
     this._lists = Array.isArray(data.lists) ? data.lists : [];
     this._fillLists();
     this._updateMe();
@@ -541,7 +543,6 @@ class TaskBoardCard extends HTMLElement {
     this._rowCat = h("div", { class: "row sub" }, this._category, this._catList); // Unterebene der Liste
     this._extras = h("div", { class: "extras" }, this._rowDate, this._repRow, this._quick, this._chips, this._rotateRow, this._rowMeta, this._rowList, this._listHint, this._rowCat, this._notes);
     this._stats = h("div", { class: "stats", hidden: true });
-    this._updateBar = h("div", { class: "update", hidden: true, role: "alert" });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
     this._filters = h("div", { class: "row filters", hidden: true });
     this._listEl = h("div");
@@ -557,7 +558,7 @@ class TaskBoardCard extends HTMLElement {
       this._extras
     );
     this._head = h("div", { class: "head" }, this._heading, h("div", { class: "head-right" }, this._counter, this._mineBtn));
-    this._card = h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._updateBar, this._head, form, this._undo, this._filters, this._listEl, this._stats);
+    this._card = h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl, this._stats);
     root.append(this._card);
 
     this._personSig = "";
@@ -1073,29 +1074,6 @@ class TaskBoardCard extends HTMLElement {
     }
     this._listEl.replaceChildren(...children);
     this._renderStats();
-    this._renderUpdateBar();
-  }
-
-  /* Nur falls das automatische Neuladen nicht geholfen hat: zum Neuladen auffordern */
-  _renderUpdateBar() {
-    if (!this._updateBar) return;
-    const stale = isNewer(this._serverVersion, CARD_VERSION) && reloadTried(this._serverVersion);
-    this._updateBar.hidden = !stale;
-    if (!stale) return;
-    this._updateBar.replaceChildren(
-      h("span", { text: this._t("update_notice") }),
-      h("button", { type: "button", class: "primary", text: this._t("reload"), onclick: () => this._hardReload() })
-    );
-  }
-
-  /* Zwischenspeicher leeren und neu laden (ersetzt Strg+Shift+R, auch in der App) */
-  async _hardReload() {
-    try {
-      if (window.caches) for (const key of await window.caches.keys()) await window.caches.delete(key);
-      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
-      for (const reg of regs) await reg.unregister();
-    } catch (e) { /* trotzdem neu laden */ }
-    window.location.reload();
   }
 
   /* Auswertung: wer hat im gewählten Zeitraum wie viel erledigt */
@@ -1547,24 +1525,27 @@ class TaskBoardBadgeEditor extends HTMLElement {
   }
 }
 
-customElements.define("task-board-card", TaskBoardCard);
-customElements.define("task-board-card-editor", TaskBoardCardEditor);
-customElements.define("task-board-badge", TaskBoardBadge);
-customElements.define("task-board-badge-editor", TaskBoardBadgeEditor);
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "task-board-card",
-  name: "Task Board",
-  description: "Task list with due dates, people, repeating tasks and reminders",
-  preview: false,
-});
-/* Mini-Anzeige: Name und Beschreibung in der Kartenauswahl in der Browsersprache, mit Suchwörtern (mini, Übersicht, Info …) */
-const _deUi = String((typeof navigator !== "undefined" && navigator.language) || "").toLowerCase().startsWith("de");
-window.customCards.push({
-  type: "task-board-badge",
-  name: _deUi ? "Task Board Mini-Anzeige" : "Task Board mini display",
-  description: _deUi
-    ? "Winzige Info-Anzeige (nur lesen): offene und überfällige Aufgaben, Zähler, nächste Aufgaben. Mini, Übersicht"
-    : "Tiny read-only info display: open and overdue tasks, counter, next tasks. Mini, overview, badge",
-  preview: true,
-});
+/* Ist die Karte zusätzlich von Hand als Ressource eingetragen, kommt sie zweimal: dann zählt nur die erste */
+if (!customElements.get("task-board-card")) {
+  customElements.define("task-board-card", TaskBoardCard);
+  customElements.define("task-board-card-editor", TaskBoardCardEditor);
+  customElements.define("task-board-badge", TaskBoardBadge);
+  customElements.define("task-board-badge-editor", TaskBoardBadgeEditor);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "task-board-card",
+    name: "Task Board",
+    description: "Task list with due dates, people, repeating tasks and reminders",
+    preview: false,
+  });
+  /* Mini-Anzeige: Name und Beschreibung in der Kartenauswahl in der Browsersprache, mit Suchwörtern (mini, Übersicht, Info …) */
+  const _deUi = String((typeof navigator !== "undefined" && navigator.language) || "").toLowerCase().startsWith("de");
+  window.customCards.push({
+    type: "task-board-badge",
+    name: _deUi ? "Task Board Mini-Anzeige" : "Task Board mini display",
+    description: _deUi
+      ? "Winzige Info-Anzeige (nur lesen): offene und überfällige Aufgaben, Zähler, nächste Aufgaben. Mini, Übersicht"
+      : "Tiny read-only info display: open and overdue tasks, counter, next tasks. Mini, overview, badge",
+    preview: true,
+  });
+}

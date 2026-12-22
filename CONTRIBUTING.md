@@ -29,6 +29,12 @@ and the logs (**Settings → System → Logs**, search for `task_board`) help a 
 
 - The integration is plain Python in `custom_components/task_board/`, the card is one dependency-free JavaScript file.
 - Keep the changes small and focused, and mention them in `CHANGELOG.md`.
+- **Every release raises the version in all of these places together**, otherwise open dashboards do not notice the update:
+  - `version` in `custom_components/task_board/manifest.json`
+  - `FRONTEND_VERSION` in `custom_components/task_board/const.py`
+  - `FALLBACK_VERSION` in `custom_components/task_board/frontend/task-board-card.js`
+
+  Add a section for the new version at the top of `CHANGELOG.md`. The test `test_versions_match` fails if the three versions differ.
 - The GitHub workflow `Validate` (hassfest, HACS, Ruff and the tests) must pass.
 - Run the checks locally (Python 3.13):
 

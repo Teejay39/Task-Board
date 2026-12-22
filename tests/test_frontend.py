@@ -13,8 +13,9 @@ COMPONENT = Path(__file__).parent.parent / "custom_components" / "task_board"
 
 
 def test_versions_match() -> None:
+    """Bei jedem Release alle drei Stellen gemeinsam erhöhen, sonst laden offene Seiten nicht (oder unnötig) neu."""
     card = (COMPONENT / "frontend" / "task-board-card.js").read_text(encoding="utf-8")
-    assert re.search(r'const CARD_VERSION = "([^"]+)"', card)[1] == FRONTEND_VERSION
+    assert re.search(r'const FALLBACK_VERSION = "([^"]+)"', card)[1] == FRONTEND_VERSION
     assert json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))["version"] == FRONTEND_VERSION
 
 
