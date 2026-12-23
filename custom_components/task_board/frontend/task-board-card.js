@@ -3,7 +3,7 @@
 /* Die Version kommt aus der Adresse, unter der die Karte geladen wurde (?v=<Version>-<Hash>). Damit erkennt sie, dass der
    Browser eine alte Version geladen hat. Der Notfallwert gilt nur, wenn die Adresse keine Version trägt; er muss zu
    FRONTEND_VERSION in const.py passen (ein Test prüft das). */
-const FALLBACK_VERSION = "0.10.0";
+const FALLBACK_VERSION = "0.10.1";
 const CARD_VERSION = new URL(import.meta.url).searchParams.get("v")?.match(/^\d+\.\d+\.\d+/)?.[0] || FALLBACK_VERSION;
 
 /* ===================== Automatisch neu laden nach einem Update =====================
@@ -58,6 +58,36 @@ const watchVersion = (connection) => {
   watchedConnection = connection;
   connection.addEventListener("ready", () => checkVersion(connection));
   checkVersion(connection);
+};
+
+/* ===================== Abo auf die Aufgaben =====================
+   Nach einem Neustart meldet die Oberfläche alte Abos oft an, bevor die Integration bereit ist, und gibt dann still auf:
+   Die Karte bliebe stehen, bis man neu lädt. Darum abonniert sie selbst neu: bei jeder neuen Verbindung und bis es klappt. */
+const subscribeBoard = (connection, onData) => {
+  let unsub = null;
+  let timer = null;
+  let stopped = false;
+  let attempt = 0;
+  const start = async () => {
+    clearTimeout(timer);
+    const current = ++attempt;
+    try {
+      const u = await connection.subscribeMessage(onData, { type: "task_board/subscribe" }, { resubscribe: false });
+      if (stopped || current !== attempt) u();
+      else unsub = u;
+    } catch (e) {
+      if (!stopped && current === attempt) timer = setTimeout(start, 5000);
+    }
+  };
+  const again = () => { unsub = null; start(); }; // das alte Abo gibt es auf dem Server nicht mehr
+  connection.addEventListener("ready", again);
+  start();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    connection.removeEventListener("ready", again);
+    if (unsub) unsub();
+  };
 };
 
 /* ===================== Texte =====================
@@ -411,16 +441,9 @@ class TaskBoardCard extends HTMLElement {
     clearTimeout(this._undoTimer);
   }
 
-  async _ensureSubscribed() {
-    if (this._unsub || this._subscribing || !this._hass || !this.isConnected) return;
-    this._subscribing = true;
-    try {
-      this._unsub = await this._hass.connection.subscribeMessage((data) => this._onData(data), { type: "task_board/subscribe" });
-    } catch (e) {
-      console.error("Task Board: subscribe failed", e);
-    } finally {
-      this._subscribing = false;
-    }
+  _ensureSubscribed() {
+    if (this._unsub || !this._hass || !this.isConnected) return;
+    this._unsub = subscribeBoard(this._hass.connection, (data) => this._onData(data));
   }
 
   _onData(data) {
@@ -1434,26 +1457,18 @@ class TaskBoardBadge extends HTMLElement {
      damit die Karte zurückkommt, sobald es wieder etwas zu tun gibt */
   disconnectedCallback() { liveCards.delete(this); if (this._unsub && !this.hidden) { this._unsub(); this._unsub = null; } }
 
-  async _ensureSubscribed() {
-    if (this._unsub || this._subscribing || !this._hass || !(this.isConnected || this.hidden)) return;
-    this._subscribing = true;
-    try {
-      this._unsub = await this._hass.connection.subscribeMessage((data) => {
-        this._tasks = data.tasks || [];
-        this._lists = Array.isArray(data.lists) ? data.lists : [];
-        this._langSetting = data.language || "auto";
-        this._designSetting = data.card_design || "classic";
-        this._loaded = true;
-        this._render();
-        // Wieder sichtbar und nicht mehr im DOM: Verbindung jetzt beenden
-        if (!this.hidden && !this.isConnected && this._unsub) { this._unsub(); this._unsub = null; }
-      }, { type: "task_board/subscribe" });
-      if (!this.isConnected && !this.hidden) { this._unsub(); this._unsub = null; }
-    } catch (e) {
-      console.error("Task Board: subscribe failed", e);
-    } finally {
-      this._subscribing = false;
-    }
+  _ensureSubscribed() {
+    if (this._unsub || !this._hass || !(this.isConnected || this.hidden)) return;
+    this._unsub = subscribeBoard(this._hass.connection, (data) => {
+      this._tasks = data.tasks || [];
+      this._lists = Array.isArray(data.lists) ? data.lists : [];
+      this._langSetting = data.language || "auto";
+      this._designSetting = data.card_design || "classic";
+      this._loaded = true;
+      this._render();
+      // Wieder sichtbar und nicht mehr im DOM: Verbindung jetzt beenden
+      if (!this.hidden && !this.isConnected && this._unsub) { this._unsub(); this._unsub = null; }
+    });
   }
 
   _lang() { return pickLang(this._cfg.language && this._cfg.language !== "auto" ? this._cfg.language : this._langSetting, this._hass); }
@@ -1667,8 +1682,11 @@ class TaskBoardBadgeEditor extends HTMLElement {
   }
 }
 
-/* Ist die Karte zusätzlich von Hand als Ressource eingetragen, kommt sie zweimal: dann zählt nur die erste */
-if (!customElements.get("task-board-card")) {
+/* Erst anmelden, wenn die Oberfläche von Home Assistant steht: Sie ersetzt beim Start window.customElements durch ein eigenes
+   Verzeichnis. War diese Datei schneller, ginge eine frühere Anmeldung verloren und das Dashboard zeigte "Konfigurationsfehler". */
+const register = () => {
+  /* Ist die Karte zusätzlich von Hand als Ressource eingetragen, kommt sie zweimal: dann zählt nur die erste */
+  if (customElements.get("task-board-card")) return;
   customElements.define("task-board-card", TaskBoardCard);
   customElements.define("task-board-card-editor", TaskBoardCardEditor);
   customElements.define("task-board-badge", TaskBoardBadge);
@@ -1690,4 +1708,7 @@ if (!customElements.get("task-board-card")) {
       : "Tiny read-only info display: open and overdue tasks, counter, next tasks. Mini, overview, badge",
     preview: true,
   });
-}
+};
+/* Ohne <home-assistant> (z. B. Cast) gibt es nichts abzuwarten */
+if (document.querySelector("home-assistant")) customElements.whenDefined("home-assistant").then(register);
+else register();

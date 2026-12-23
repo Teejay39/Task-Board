@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- **Fixed:** The cards sometimes showed "Configuration error" after opening a dashboard, until you reloaded the page. They now wait for Home Assistant to be ready before registering.
+- **Fixed:** After a restart of Home Assistant, an open dashboard could stop updating (new tasks or a changed design only showed after reloading). The cards now reconnect by themselves.
+
 ## 0.10.0
 
 - **New:** A second design, **Modern**: every task is a tile with a grey circle to tick it off and a coloured edge (red overdue, orange today or tomorrow, green later, grey without a date or done). The top shows the state ("All in order", "2 due soon", "1 overdue"), **New task** and **Only mine** sit at the bottom, and a wide card shows two tiles side by side. Grouping, filters, lists and statistics work as before.

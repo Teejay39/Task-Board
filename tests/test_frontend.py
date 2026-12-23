@@ -43,3 +43,10 @@ async def test_version_command(hass: HomeAssistant, config_entry, hass_ws_client
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "task_board/version"})
     assert (await client.receive_json())["result"] == {"version": FRONTEND_VERSION}
+
+
+def test_card_registers_after_home_assistant() -> None:
+    """Home Assistant ersetzt beim Start window.customElements: eine frühere Anmeldung ginge verloren."""
+    card = (COMPONENT / "frontend" / "task-board-card.js").read_text(encoding="utf-8")
+    assert 'customElements.whenDefined("home-assistant").then(register)' in card
+    assert card.count("customElements.define(") == card.split("const register = () => {")[1].count("customElements.define(")
