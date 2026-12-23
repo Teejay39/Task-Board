@@ -17,6 +17,7 @@
         "description": "Allgemeine Einstellungen. Bei „Personen zur Auswahl“ legst du fest, wer in der Karte zugewiesen werden kann (leer = alle).",
         "data": {
           "language": "Sprache der Karte und der Benachrichtigungen",
+          "card_design": "Design der Karte",
           "retention_days": "Erledigte Aufgaben nach … Tagen entfernen",
           "default_due": "Voreingestelltes Datum bei neuen Aufgaben",
           "reminder_lead_days": "Erinnerung … Tage vor Fälligkeit (0 = am Tag selbst)",
@@ -44,6 +45,12 @@
         "auto": "Automatisch (wie Home Assistant)",
         "de": "Deutsch",
         "en": "English"
+      }
+    },
+    "card_design": {
+      "options": {
+        "classic": "Klassisch",
+        "modern": "Modern"
       }
     },
     "default_due": {

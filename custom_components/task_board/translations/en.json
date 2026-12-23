@@ -17,6 +17,7 @@
         "description": "General settings. Under “People to choose from” you decide who can be assigned in the card (empty = everyone).",
         "data": {
           "language": "Language of the card and notifications",
+          "card_design": "Card design",
           "retention_days": "Remove completed tasks after … days",
           "default_due": "Preset date for new tasks",
           "reminder_lead_days": "Remind … days before due date (0 = same day)",
@@ -44,6 +45,12 @@
         "auto": "Automatic (same as Home Assistant)",
         "de": "Deutsch",
         "en": "English"
+      }
+    },
+    "card_design": {
+      "options": {
+        "classic": "Classic",
+        "modern": "Modern"
       }
     },
     "default_due": {

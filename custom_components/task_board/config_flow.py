@@ -19,6 +19,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_CARD_DESIGN,
     CONF_DEFAULT_DUE,
     CONF_LANGUAGE,
     CONF_LEAD_DAYS,
@@ -31,6 +32,7 @@ from .const import (
     CONF_REMIND_OVERDUE,
     CONF_REMINDER_TIME,
     CONF_RETENTION_DAYS,
+    DEFAULT_CARD_DESIGN,
     DEFAULT_DUE,
     DEFAULT_LANGUAGE,
     DEFAULT_LEAD_DAYS,
@@ -101,6 +103,9 @@ class TaskBoardOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_LANGUAGE, default=opts.get(CONF_LANGUAGE, DEFAULT_LANGUAGE)
                 ): _select(["auto", "de", "en"], "language"),
+                vol.Required(
+                    CONF_CARD_DESIGN, default=opts.get(CONF_CARD_DESIGN, DEFAULT_CARD_DESIGN)
+                ): _select(["classic", "modern"], "card_design"),
                 vol.Required(
                     CONF_RETENTION_DAYS,
                     default=opts.get(CONF_RETENTION_DAYS, DEFAULT_RETENTION_DAYS),

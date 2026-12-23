@@ -157,5 +157,13 @@
   "badge_none_range": "Nichts in den nächsten {n} Tagen ✓",
   "ed_badge_days": "Nur die nächsten … Tage (0 = alle)",
   "ed_badge_show_undated": "Aufgaben ohne Datum mitzählen",
-  "ed_badge_hide_when_empty": "Ausblenden, wenn nichts zu erledigen ist"
+  "ed_badge_hide_when_empty": "Ausblenden, wenn nichts zu erledigen ist",
+  "status_ok": "Alles im Plan",
+  "status_soon": "{n} bald fällig",
+  "status_overdue": "{n} überfällig",
+  "ed_design": "Design",
+  "ed_badge_design": "Design",
+  "opt_design_auto": "Wie in den Einstellungen",
+  "opt_design_classic": "Klassisch",
+  "opt_design_modern": "Modern"
 }

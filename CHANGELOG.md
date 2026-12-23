@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- **New:** A second design, **Modern**: every task is a tile with a grey circle to tick it off and a coloured edge (red overdue, orange today or tomorrow, green later, grey without a date or done). The top shows the state ("All in order", "2 due soon", "1 overdue"), **New task** and **Only mine** sit at the bottom, and a wide card shows two tiles side by side. Grouping, filters, lists and statistics work as before.
+- **New:** Choose the design under **Settings → Devices & services → Task Board → Configure**, or per card and mini display with `design:` (`auto`, `classic`, `modern`) in the visual editor. **Classic** stays the default and looks as before.
+- **Fixed:** The first task you added to a brand-new list was lost: creating the list reloaded the integration before the task was saved.
+
 ## 0.9.8
 
 - **Changed:** The notice "Task Board was updated. Please reload." and its **Reload** button are gone. The card notices an update in the background and reloads the page by itself, once per version, when nobody is typing, has the task form open or is editing the dashboard.

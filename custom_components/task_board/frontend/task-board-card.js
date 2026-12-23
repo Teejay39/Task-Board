@@ -3,7 +3,7 @@
 /* Die Version kommt aus der Adresse, unter der die Karte geladen wurde (?v=<Version>-<Hash>). Damit erkennt sie, dass der
    Browser eine alte Version geladen hat. Der Notfallwert gilt nur, wenn die Adresse keine Version trägt; er muss zu
    FRONTEND_VERSION in const.py passen (ein Test prüft das). */
-const FALLBACK_VERSION = "0.9.8";
+const FALLBACK_VERSION = "0.10.0";
 const CARD_VERSION = new URL(import.meta.url).searchParams.get("v")?.match(/^\d+\.\d+\.\d+/)?.[0] || FALLBACK_VERSION;
 
 /* ===================== Automatisch neu laden nach einem Update =====================
@@ -92,6 +92,7 @@ const ALL_FIELDS = ["date", "time", "repeat", "rotate", "quick_dates", "persons"
 const DEFAULT_FIELDS = ALL_FIELDS.filter((f) => f !== "category");
 const DEFAULTS = {
   language: "auto",
+  design: "auto",
   list: "",
   persons: [],
   group_by: "date",
@@ -310,6 +311,43 @@ const STYLE = `
   .stats .chip b { margin-left: 2px; }
   .stats-total { margin-top: 6px; font-size: 0.85rem; color: var(--secondary-text-color); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- Design "Modern": alles unter .modern, "Klassisch" bleibt unberührt ---------- */
+  .modern .head-text { font-weight: 600; }
+  .pill { flex: none; padding: 4px 12px; border-radius: 16px; font-size: 0.8rem; font-weight: 500; white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+  .pill.ok { --c: var(--success-color, #43a047); }
+  .pill.soon { --c: var(--warning-color, #ffa600); }
+  .pill.late { --c: var(--error-color, #db4437); }
+  .modern .tasks { container-type: inline-size; }
+  .modern .group { margin: 14px 4px 8px; }
+  .modern .group:first-child { margin-top: 0; }
+  .modern .tile, .modern .tile:last-child {
+    --c: var(--disabled-text-color, #9e9e9e); box-sizing: border-box; margin: 0 0 10px; padding: 12px 8px 12px 12px;
+    border: 0; border-left: 4px solid var(--c); border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+  }
+  .modern.compact .tile { margin-bottom: 6px; padding-top: 8px; padding-bottom: 8px; }
+  .modern .tile.st-ok { --c: var(--success-color, #43a047); }
+  .modern .tile.st-soon { --c: var(--warning-color, #ffa600); }
+  .modern .tile.st-late { --c: var(--error-color, #db4437); }
+  .tick { position: relative; flex: none; width: 24px; height: 24px; color: var(--secondary-text-color); --mdc-icon-size: 22px; display: inline-flex; align-items: center; justify-content: center; }
+  .modern .task .tick input[type=checkbox] { position: absolute; inset: -6px; width: 36px; height: 36px; margin: 0; opacity: 0; }
+  .tick ha-icon { pointer-events: none; border-radius: 50%; }
+  .tick input:focus-visible + ha-icon { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .modern .divider { display: block; margin: 16px 4px 10px; padding-top: 14px; border-top: 1px solid var(--divider-color); font-size: 0.8rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+  .modern .divider::before, .modern .divider::after { content: none; }
+  .modern .filters { margin: 0 0 12px; }
+  .modern .undo { margin: 4px 0 8px; }
+  .modern form { margin: 12px 0 0; padding-top: 14px; border-top: 1px solid var(--divider-color); }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+  .acts button, .acts button.chip { flex: 1 1 auto; max-width: 280px; justify-content: center; min-height: 40px; padding: 10px 12px; border: 0; border-radius: 20px; background: var(--secondary-background-color); font-size: 0.85rem; }
+  .acts button.chip[aria-pressed=true] { background: var(--primary-color); }
+  .modern .task { break-inside: avoid; }
+  .modern .group { break-after: avoid; }
+  /* Breite Karte: zwei Spalten; die Aufgaben laufen erst die linke hinunter, dann die rechte */
+  @container (min-width: 700px) {
+    .modern .cols { columns: 2; column-gap: 14px; }
+    .modern .cols .group { margin-top: 0; padding-top: 4px; }
+  }
 `;
 
 class TaskBoardCard extends HTMLElement {
@@ -330,6 +368,8 @@ class TaskBoardCard extends HTMLElement {
     this._dateTouched = false;
     this._personSig = "";
     this._appliedLang = null;
+    this._designSetting = "classic"; // aus den Einstellungen der Integration
+    this._formOpen = false; // nur "Modern": Formular über "Neue Aufgabe" geöffnet
     this._meId = undefined;
     try { this._onlyMine = localStorage.getItem(MINE_KEY) === "1"; } catch (e) { this._onlyMine = false; }
   }
@@ -362,7 +402,7 @@ class TaskBoardCard extends HTMLElement {
   /* Aufgeklapptes Formular, angefangene Aufgabe oder noch mögliches "Rückgängig": dann nicht automatisch neu laden */
   hasUnsavedInput() {
     const typed = [this._title, this._time, this._category, this._listInput, this._notes].some((el) => el?.value.trim());
-    return !!(this._editing || this._expanded || this._dateTouched || this._selected.size || typed || (this._undo && !this._undo.hidden));
+    return !!(this._editing || this._expanded || this._formOpen || this._dateTouched || this._selected.size || typed || (this._undo && !this._undo.hidden));
   }
 
   disconnectedCallback() {
@@ -391,6 +431,8 @@ class TaskBoardCard extends HTMLElement {
     this._defaultDays = "default_due_days" in data ? data.default_due_days : 1;
     this._statData = data.stats || null;
     this._lists = Array.isArray(data.lists) ? data.lists : [];
+    this._designSetting = data.card_design || "classic";
+    this._applyDesign();
     this._fillLists();
     this._updateMe();
     if (!this._editing && !this._dateTouched) {
@@ -509,7 +551,7 @@ class TaskBoardCard extends HTMLElement {
     this._title = h("input", { type: "text", maxLength: 200, autocomplete: "off", oninput: () => this._updateHint() });
     this._toggle = h("button", { type: "button", class: "toggle", "aria-expanded": "false", onclick: () => this._setExpanded(!this._expanded) });
     this._submit = h("button", { class: "primary", type: "submit" });
-    this._cancel = h("button", { type: "button", hidden: true, onclick: () => this._resetForm() });
+    this._cancel = h("button", { type: "button", hidden: true, onclick: () => { this._formOpen = false; this._resetForm(); } });
     this._hint = h("div", { class: "hint", "aria-live": "polite", hidden: true });
 
     this._date = h("input", { type: "date", value: this._defaultDate(), onchange: () => { this._dateTouched = true; this._syncQuick(); } });
@@ -545,30 +587,70 @@ class TaskBoardCard extends HTMLElement {
     this._stats = h("div", { class: "stats", hidden: true });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
     this._filters = h("div", { class: "row filters", hidden: true });
-    this._listEl = h("div");
+    this._listEl = h("div", { class: "tasks" });
+    this._pill = h("span", { class: "pill", hidden: true });
+    this._newBtn = h("button", { type: "button", class: "new", onclick: () => this._openForm() });
+    this._acts = h("div", { class: "acts" });
 
     const form = h(
       "form",
       {
         onsubmit: (e) => { e.preventDefault(); this._save(); },
-        onkeydown: (e) => { if (e.key === "Escape" && this._editing) { e.preventDefault(); this._resetForm(); } },
+        onkeydown: (e) => { if (e.key === "Escape" && (this._editing || this._formOpen)) { e.preventDefault(); this._formOpen = false; this._resetForm(); } },
       },
       h("div", { class: "row" }, this._title, this._toggle, this._submit, this._cancel),
       this._hint,
       this._extras
     );
-    this._head = h("div", { class: "head" }, this._heading, h("div", { class: "head-right" }, this._counter, this._mineBtn));
+    this._form = form;
+    this._headRight = h("div", { class: "head-right" }, this._counter, this._pill, this._mineBtn);
+    this._head = h("div", { class: "head" }, this._heading, this._headRight);
     this._card = h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl, this._stats);
     root.append(this._card);
 
     this._personSig = "";
     this._appliedLang = null;
+    this._appliedDesign = "classic";
+    this._applyDesign();
     this._updateMe();
     this._applyLanguage();
     this._renderPersons();
     this._renderCategories();
     this._applyFormVisibility();
     this._renderList();
+  }
+
+  /* Design: pro Karte gewählt (design) oder aus den Einstellungen ("auto") */
+  _modern() {
+    const own = this._cfg?.design;
+    return (own === "classic" || own === "modern" ? own : this._designSetting) === "modern";
+  }
+
+  /* "Modern" ordnet dieselben Bausteine um: Formular und Knöpfe stehen unten. Nur beim Wechsel, damit der Fokus bleibt */
+  _applyDesign() {
+    if (!this._card) return;
+    const design = this._modern() ? "modern" : "classic";
+    if (design === this._appliedDesign) return;
+    this._appliedDesign = design;
+    const modern = design === "modern";
+    this._card.classList.toggle("modern", modern);
+    if (modern) {
+      this._acts.append(this._newBtn, this._mineBtn);
+      this._card.append(this._head, this._filters, this._listEl, this._stats, this._undo, this._form, this._acts);
+    } else {
+      this._headRight.append(this._mineBtn);
+      this._card.append(this._head, this._form, this._undo, this._filters, this._listEl, this._stats);
+      this._acts.remove();
+    }
+    this._formOpen = false;
+    this._applyFormVisibility();
+    this._renderList();
+  }
+
+  _openForm() {
+    this._formOpen = true;
+    this._applyFormVisibility();
+    this._title.focus();
   }
 
   _anyExtra() { return ALL_FIELDS.some((f) => this._hasField(f)); }
@@ -609,6 +691,13 @@ class TaskBoardCard extends HTMLElement {
     this._renderCategories();
     this._notes.hidden = !has("notes");
     this._syncRotate();
+    const modern = this._modern();
+    const always = style === "expanded";
+    this._form.hidden = modern && !(always || this._formOpen || this._editing);
+    if (modern) this._cancel.hidden = !(this._editing || (this._formOpen && !always));
+    else this._cancel.hidden = !this._editing;
+    this._newBtn.hidden = always || this._formOpen || !!this._editing;
+    this._acts.hidden = this._newBtn.hidden && this._mineBtn.hidden;
   }
 
   /* „Reihum“ gibt es nur mit Wiederholung und mindestens zwei ausgewählten Personen */
@@ -693,7 +782,7 @@ class TaskBoardCard extends HTMLElement {
     this._card.lang = usableLang(lang);
     const t = (k, p) => this._t(k, p);
     this._heading.textContent = this._cfg.title === undefined ? t("title") : this._cfg.title;
-    this._head.hidden = !this._heading.textContent && this._counter.hidden && this._mineBtn.hidden;
+    this._head.hidden = !this._heading.textContent && this._counter.hidden && this._pill.hidden && (this._modern() || this._mineBtn.hidden);
     this._title.placeholder = t("placeholder");
     this._title.setAttribute("aria-label", t("placeholder"));
     this._date.setAttribute("aria-label", t("due_date"));
@@ -720,6 +809,7 @@ class TaskBoardCard extends HTMLElement {
     this._fillPriority();
     this._submit.textContent = this._editing ? t("save") : t("add");
     this._cancel.textContent = t("cancel");
+    this._newBtn.textContent = `＋ ${t("placeholder")}`;
     this._mineBtn.textContent = t("only_mine");
     this._mineBtn.setAttribute("aria-pressed", String(this._onlyMine));
     this._applyFormVisibility();
@@ -730,6 +820,24 @@ class TaskBoardCard extends HTMLElement {
     for (const b of this._quick.querySelectorAll("button")) {
       b.setAttribute("aria-pressed", String(this._date.value === addDays(Number(b.dataset.days))));
     }
+  }
+
+  /* Statusanzeige oben ("Modern"): überfällig vor bald fällig (heute und morgen) */
+  _renderPill(tasks) {
+    const days = tasks.filter((t) => !t.done && t.due).map((t) => daysFromToday(t.due));
+    const late = days.filter((n) => n < 0).length;
+    const soon = days.filter((n) => n === 0 || n === 1).length;
+    const [cls, text] = late ? ["late", this._t("status_overdue", { n: late })] : soon ? ["soon", this._t("status_soon", { n: soon })] : ["ok", this._t("status_ok")];
+    this._pill.className = `pill ${cls}`;
+    this._pill.textContent = text;
+    this._pill.hidden = !this._modern() || !TR.en;
+  }
+
+  _status(task) {
+    if (task.done) return "done";
+    if (!task.due) return "none";
+    const n = daysFromToday(task.due);
+    return n < 0 ? "late" : n <= 1 ? "soon" : "ok";
   }
 
   _toggleMine() {
@@ -837,6 +945,7 @@ class TaskBoardCard extends HTMLElement {
 
   _edit(task) {
     this._editing = task.id;
+    this._formOpen = false;
     this._dateTouched = true;
     this._title.value = task.title;
     this._date.value = task.due ? task.due.slice(0, 10) : "";
@@ -886,6 +995,7 @@ class TaskBoardCard extends HTMLElement {
       if (this._canPickList()) payload.list = this._listInput.value.trim();
       if (has("notes")) payload.notes = this._notes.value.trim();
       await this._call(payload);
+      this._formOpen = false;
     } else {
       const p = this._cfg.quick_add ? parseQuick(raw, this._persons(), undefined, this._quickWords()) : { title: raw, persons: [] };
       const date = p.date || this._date.value;
@@ -969,14 +1079,18 @@ class TaskBoardCard extends HTMLElement {
       meta.push(h("span", { class: "rot-tag", text: "🔄", title: this._t("rotation_tip", { names: names.join(" → ") }), "aria-label": this._t("rotation_tip", { names: names.join(" → ") }), role: "img" }));
     }
 
+    const modern = this._modern();
+    const box = h("input", {
+      type: "checkbox", checked: task.done,
+      "aria-label": this._t(task.done ? "mark_open" : "mark_done", { title: task.title }),
+      onchange: (e) => this._call({ type: "task_board/set_done", task_id: task.id, done: e.target.checked }),
+    });
+
     return h(
       "div",
-      { class: `task${task.done ? " done" : ""}${prio === "low" ? " low" : ""}`, role: "listitem" },
-      h("input", {
-        type: "checkbox", checked: task.done,
-        "aria-label": this._t(task.done ? "mark_open" : "mark_done", { title: task.title }),
-        onchange: (e) => this._call({ type: "task_board/set_done", task_id: task.id, done: e.target.checked }),
-      }),
+      { class: `task${task.done ? " done" : ""}${prio === "low" ? " low" : ""}${modern ? ` tile st-${this._status(task)}` : ""}`, role: "listitem" },
+      // "Modern": das graue Symbol ist zugleich das Häkchen
+      modern ? h("label", { class: "tick" }, box, h("ha-icon", { icon: task.done ? "mdi:check-circle" : "mdi:checkbox-blank-circle-outline" })) : box,
       h(
         "div", { class: "body" },
         h(
@@ -1058,7 +1172,9 @@ class TaskBoardCard extends HTMLElement {
     const allOpen = base.filter((t) => !t.done).length;
     this._counter.hidden = !this._cfg.show_counter;
     this._counter.textContent = this._t("counter", { n: allOpen });
-    this._head.hidden = !this._heading.textContent && this._counter.hidden && this._mineBtn.hidden;
+    this._renderPill(base);
+    this._head.hidden = !this._heading.textContent && this._counter.hidden && this._pill.hidden && (this._modern() || this._mineBtn.hidden);
+    this._acts.hidden = this._newBtn.hidden && this._mineBtn.hidden;
 
     const children = [];
     if (!open.length) {
@@ -1072,7 +1188,12 @@ class TaskBoardCard extends HTMLElement {
     if (this._cfg.show_completed && done.length) {
       children.push(h("div", { class: "divider", text: this._t("done"), role: "heading", "aria-level": "3" }), h("div", { role: "list", "aria-label": this._t("done") }, done.map((t) => this._row(t))));
     }
-    this._listEl.replaceChildren(...children);
+    if (this._modern()) {
+      // Offene und erledigte Aufgaben getrennt in Spalten, die Trennlinie dazwischen geht über die ganze Breite
+      const cut = children.findIndex((c) => c.classList.contains("divider"));
+      const cols = (nodes) => h("div", { class: "cols" }, nodes);
+      this._listEl.replaceChildren(...(cut < 0 ? [cols(children)] : [cols(children.slice(0, cut)), children[cut], cols(children.slice(cut + 1))]));
+    } else this._listEl.replaceChildren(...children);
     this._renderStats();
   }
 
@@ -1134,6 +1255,7 @@ class TaskBoardCardEditor extends HTMLElement {
       {
         key: "ed_sec_display", open: true,
         schema: [
+          { name: "design", selector: select(o(["auto", "classic", "modern"], "opt_design")) },
           { name: "group_by", selector: select(o(["date", "person", "category", "list", "none"], "opt_group")) },
           { name: "person_display", selector: select(o(["both", "avatar", "name"], "opt_pd")) },
           { name: "density", selector: select(o(["comfortable", "compact"], "opt_density")) },
@@ -1216,7 +1338,7 @@ class TaskBoardCardEditor extends HTMLElement {
 
 /* ===================== Mini-Anzeige (Badge) =====================
    Winzige, rein anzeigende Karte: "3 offen · 1 überfällig". Optional mit Tippen-Aktion (z. B. die große Karte öffnen). */
-const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", items: 3, show_persons: true, days: 0, show_undated: true, hide_when_empty: false, language: "auto" };
+const BADGE_DEFAULTS = { title: undefined, list: "", person: "", show: "both", icon: "mdi:clipboard-check-outline", items: 3, show_persons: true, days: 0, show_undated: true, hide_when_empty: false, language: "auto", design: "auto" };
 
 const BADGE_STYLE = `
   :host([hidden]) { display: none !important; }
@@ -1253,6 +1375,20 @@ const BADGE_STYLE = `
   ha-card { padding-top: 6px; padding-bottom: 6px; }
   .badge { align-items: flex-start; }
   .ico { margin-top: 5px; }
+
+  /* Design "Modern": Zahlen als Statusfelder, jede Aufgabe als Kachel mit grauem Symbol und farbigem Rand */
+  .modern { padding-top: 10px; padding-bottom: 10px; }
+  .modern .ico:not(.late) { color: var(--secondary-text-color); }
+  .modern .main { gap: 6px; margin-top: 2px; }
+  .modern .main > span { --c: var(--success-color, #43a047); padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+  .modern .main > span.late { --c: var(--error-color, #db4437); }
+  .modern .next { row-gap: 6px; margin-top: 8px; }
+  .modern .row { --c: var(--disabled-text-color, #9e9e9e); padding: 6px 10px 6px 8px; border-left: 4px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+  .modern .row.st-ok { --c: var(--success-color, #43a047); }
+  .modern .row.st-soon { --c: var(--warning-color, #ffa600); }
+  .modern .row.st-late { --c: var(--error-color, #db4437); }
+  .modern .row .t::before, .modern .row .t.hi::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border: 2px solid var(--secondary-text-color); border-radius: 50%; }
+  .modern .row .t.hi::after { content: " !"; color: var(--error-color, #db4437); font-weight: 700; }
 `;
 
 class TaskBoardBadge extends HTMLElement {
@@ -1263,6 +1399,7 @@ class TaskBoardBadge extends HTMLElement {
     this._tasks = [];
     this._lists = [];
     this._langSetting = "auto";
+    this._designSetting = "classic";
     this._loaded = false; // erst nach den ersten Daten darf "nichts zu tun" gelten
     /* Ausgeblendet im DOM bleiben: sonst nimmt HA die Karte heraus, die Daten-Verbindung endet
        und sie käme bei neuen Aufgaben nie wieder (neuere HA-Versionen kennen diese Eigenschaft) */
@@ -1305,6 +1442,7 @@ class TaskBoardBadge extends HTMLElement {
         this._tasks = data.tasks || [];
         this._lists = Array.isArray(data.lists) ? data.lists : [];
         this._langSetting = data.language || "auto";
+        this._designSetting = data.card_design || "classic";
         this._loaded = true;
         this._render();
         // Wieder sichtbar und nicht mehr im DOM: Verbindung jetzt beenden
@@ -1448,7 +1586,8 @@ class TaskBoardBadge extends HTMLElement {
     const widest = Math.max(0, ...next.map((t) => this._people(t).length));
     const rows = next.map((t) => {
       const due = this._due(t);
-      return h("span", { class: "row", role: "listitem" },
+      const state = !due ? "none" : due.cls === "late" ? "late" : due.cls === "soon" ? "soon" : "ok";
+      return h("span", { class: `row st-${state}`, role: "listitem" },
         h("span", { class: `t${t.priority === "high" ? " hi" : ""}`, text: t.title }),
         widest ? this._who(t) : null,
         h("span", { class: `d ${due ? due.cls : ""}`, text: due ? due.text : "" }));
@@ -1464,6 +1603,8 @@ class TaskBoardBadge extends HTMLElement {
       ? h("button", { type: "button", class: "badge", "aria-label": summaryFull, onclick: () => this._fireTap() }, inner)
       : h("div", { class: "badge", role: "group", "aria-label": summary }, inner);
     this._body.replaceChildren(el);
+    const own = this._cfg.design;
+    this._card.classList.toggle("modern", (own === "classic" || own === "modern" ? own : this._designSetting) === "modern");
     this._card.lang = usableLang(this._lang());
   }
 }
@@ -1478,6 +1619,7 @@ class TaskBoardBadgeEditor extends HTMLElement {
     const persons = Object.keys(this._hass.states).filter((id) => id.startsWith("person.")).map((id) => ({ value: id, label: this._hass.states[id].attributes.friendly_name || id }));
     return [
       { name: "title", selector: { text: {} } },
+      { name: "design", selector: select(["auto", "classic", "modern"].map((v) => ({ value: v, label: tr(lang, `opt_design_${v}`) }))) },
       { name: "list", selector: select([{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: l.name }))], { custom_value: true }) },
       { name: "person", selector: select([{ value: "", label: tr(lang, "opt_person_all") }, { value: "me", label: tr(lang, "opt_person_me") }, ...persons]) },
       { name: "show", selector: select(["both", "open", "overdue"].map((v) => ({ value: v, label: tr(lang, `opt_show_${v}`) }))) },

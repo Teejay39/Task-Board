@@ -14,9 +14,11 @@ CONF_DEFAULT_DUE = "default_due"
 CONF_PERSONS = "persons"
 CONF_NOTIFY = "notify_targets"
 CONF_LISTS = "lists"
+CONF_CARD_DESIGN = "card_design"
 
 DEFAULT_LIST = "general"  # immer vorhandene Standardliste
 DEFAULT_LANGUAGE = "auto"
+DEFAULT_CARD_DESIGN = "classic"
 DEFAULT_RETENTION_DAYS = 3
 DEFAULT_LEAD_DAYS = 1
 DEFAULT_REMINDER_TIME = "09:00:00"
@@ -32,7 +34,7 @@ EVENT_REMINDER = f"{DOMAIN}_reminder"
 PLATFORMS = ["sensor", "todo", "calendar"]
 
 # Bei jedem Release zusammen mit manifest.json und FALLBACK_VERSION in task-board-card.js erhöhen (ein Test prüft das)
-FRONTEND_VERSION = "0.9.8"
+FRONTEND_VERSION = "0.10.0"
 CARD_URL = "/task_board_static/task-board-card.js"
 # Unter /api/, weil der Service Worker von Home Assistant dort nie etwas zwischenspeichert
 LOADER_URL = "/api/task_board/card.js"

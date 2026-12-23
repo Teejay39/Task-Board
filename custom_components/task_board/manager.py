@@ -17,6 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_CARD_DESIGN,
     CONF_DEFAULT_DUE,
     CONF_LANGUAGE,
     CONF_LEAD_DAYS,
@@ -29,6 +30,7 @@ from .const import (
     CONF_REMIND_OVERDUE,
     CONF_REMINDER_TIME,
     CONF_RETENTION_DAYS,
+    DEFAULT_CARD_DESIGN,
     DEFAULT_DUE,
     DEFAULT_LANGUAGE,
     DEFAULT_LEAD_DAYS,
@@ -292,6 +294,7 @@ class TaskManager:
             "retention_days": self.retention_days,
             "persons": list(self._opt(CONF_PERSONS, [])),
             "language": self._opt(CONF_LANGUAGE, DEFAULT_LANGUAGE),
+            "card_design": self._opt(CONF_CARD_DESIGN, DEFAULT_CARD_DESIGN),
             "default_due_days": DUE_OFFSETS.get(self._opt(CONF_DEFAULT_DUE, DEFAULT_DUE), 1),
             "stats": self.stats(),
             "version": FRONTEND_VERSION,  # nur noch für offene Karten bis v0.9.7, die damit ihren Hinweis zum Neuladen zeigen
