@@ -1,6 +1,7 @@
 """Task Board – Aufgabenliste mit Fälligkeit, Personen, Wiederholungen und Erinnerungen."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from datetime import timedelta
 from pathlib import Path
@@ -312,6 +313,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    # Erst nach dem laufenden Befehl neu laden: beim Anlegen einer neuen Liste ändern sich die Optionen,
+    # bevor die Aufgabe gespeichert ist. Sofortiges Neuladen würde sie verlieren.
+    await asyncio.sleep(0)
     await hass.config_entries.async_reload(entry.entry_id)
 
 

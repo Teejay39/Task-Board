@@ -157,5 +157,13 @@
   "badge_none_range": "Nothing in the next {n} days ✓",
   "ed_badge_days": "Only the next … days (0 = all)",
   "ed_badge_show_undated": "Include tasks without a date",
-  "ed_badge_hide_when_empty": "Hide when there is nothing to do"
+  "ed_badge_hide_when_empty": "Hide when there is nothing to do",
+  "status_ok": "All in order",
+  "status_soon": "{n} due soon",
+  "status_overdue": "{n} overdue",
+  "ed_design": "Design",
+  "ed_badge_design": "Design",
+  "opt_design_auto": "As in the settings",
+  "opt_design_classic": "Classic",
+  "opt_design_modern": "Modern"
 }

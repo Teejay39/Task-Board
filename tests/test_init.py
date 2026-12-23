@@ -67,3 +67,31 @@ async def test_maintenance_does_not_overlap(hass: HomeAssistant, config_entry) -
         inner.assert_not_called()
         await mgr.async_maintenance()
         inner.assert_called_once()
+
+
+async def test_card_design_reaches_the_cards(hass: HomeAssistant, config_entry, hass_ws_client) -> None:
+    """Ohne Einstellung bleibt es beim klassischen Design; eine Änderung kommt bei den Karten an."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "task_board/subscribe"})
+    assert (await client.receive_json())["success"]
+    assert (await client.receive_json())["event"]["card_design"] == "classic"
+
+    hass.config_entries.async_update_entry(config_entry, options={"card_design": "modern"})
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "task_board/subscribe"})
+    assert (await client.receive_json())["success"]
+    assert (await client.receive_json())["event"]["card_design"] == "modern"
+
+
+async def test_first_task_of_a_new_list_is_kept(hass: HomeAssistant, config_entry, hass_ws_client) -> None:
+    """Eine neue Liste lädt die Integration neu; die Aufgabe, die sie angelegt hat, muss dabei erhalten bleiben."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "task_board/add", "title": "Mow the lawn", "list": "Garden"})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert [t["title"] for t in hass.data["task_board"].tasks.values()] == ["Mow the lawn"]
