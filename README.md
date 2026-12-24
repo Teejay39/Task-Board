@@ -81,7 +81,7 @@ All options, YAML examples and the mini display are described in [Cards](https:/
 
 ## Settings
 
-**Settings → Devices & services → Task Board → Configure** opens a menu with four categories:
+**Settings → Devices & services → Task Board → Configure** opens a menu with four categories. **OK** saves a category and brings you back to the menu, **Done** closes it.
 
 ### General
 

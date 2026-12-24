@@ -94,20 +94,29 @@ class TaskBoardOptionsFlow(OptionsFlow):
     """Menü mit Kategorien: erst Allgemein und Benachrichtigungen (wie bei allen Integrationen), dann das Eigene."""
 
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(step_id="init", menu_options=["general", "notifications", "tasks", "lists_persons"])
+        return self.async_show_menu(
+            step_id="init", menu_options=["general", "notifications", "tasks", "lists_persons", "finish"]
+        )
 
-    def _save(self, changes: dict):
-        """Nur die Werte dieser Kategorie ändern, alle anderen bleiben."""
-        return self.async_create_entry(data={**self.config_entry.options, **changes})
+    async def _save(self, changes: dict):
+        """Sofort speichern und zurück ins Menü. Nur die Werte dieser Kategorie ändern sich, alle anderen bleiben."""
+        self.hass.config_entries.async_update_entry(
+            self.config_entry, options={**self.config_entry.options, **changes}
+        )
+        return await self.async_step_init()
+
+    async def async_step_finish(self, user_input=None):
+        """Dialog schließen. Gespeichert ist schon alles, auch wenn man ihn stattdessen mit dem X schließt."""
+        return self.async_create_entry(data=dict(self.config_entry.options))
 
     async def async_step_general(self, user_input=None):
         if user_input is not None:
-            return self._save(user_input)
+            return await self._save(user_input)
         return self.async_show_form(step_id="general", data_schema=_general_schema(self.config_entry.options))
 
     async def async_step_tasks(self, user_input=None):
         if user_input is not None:
-            return self._save({**user_input, CONF_RETENTION_DAYS: int(user_input[CONF_RETENTION_DAYS])})
+            return await self._save({**user_input, CONF_RETENTION_DAYS: int(user_input[CONF_RETENTION_DAYS])})
         opts = self.config_entry.options
         schema = vol.Schema(
             {
@@ -124,7 +133,7 @@ class TaskBoardOptionsFlow(OptionsFlow):
     async def async_step_lists_persons(self, user_input=None):
         if user_input is not None:
             names = (n.strip()[:40] for n in user_input.get(CONF_LISTS, []))
-            return self._save(
+            return await self._save(
                 {
                     CONF_LISTS: list(dict.fromkeys(n for n in names if n)),
                     CONF_PERSONS: user_input.get(CONF_PERSONS, []),
@@ -181,7 +190,7 @@ class TaskBoardOptionsFlow(OptionsFlow):
                     known[entity_id] = value
                 else:
                     known.pop(entity_id, None)
-            return self._save({**user_input, CONF_LEAD_DAYS: int(user_input[CONF_LEAD_DAYS]), CONF_NOTIFY: known})
+            return await self._save({**user_input, CONF_LEAD_DAYS: int(user_input[CONF_LEAD_DAYS]), CONF_NOTIFY: known})
 
         def switch(key: str, default: bool) -> dict:
             return {vol.Required(key, default=opts.get(key, default)): BooleanSelector()}
