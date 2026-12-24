@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3
+
+- **Fixed:** On the phone, the card did not show your existing lists, so you had to type the name by hand. List is now a normal drop-down: tap it and pick. **New list …** opens a text field for a new name. Category works the same way.
+
 ## 0.11.2
 
 - **Changed:** In the Modern design, **+ New task** and **Only mine** are now at the top of the card instead of the bottom, so you no longer have to scroll past all your tasks. The form for a new task opens right there. The Classic design is unchanged.

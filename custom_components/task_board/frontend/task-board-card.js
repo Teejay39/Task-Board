@@ -3,7 +3,7 @@
 /* Die Version kommt aus der Adresse, unter der die Karte geladen wurde (?v=<Version>-<Hash>). Damit erkennt sie, dass der
    Browser eine alte Version geladen hat. Der Notfallwert gilt nur, wenn die Adresse keine Version trägt; er muss zu
    FRONTEND_VERSION in const.py passen (ein Test prüft das). */
-const FALLBACK_VERSION = "0.11.2";
+const FALLBACK_VERSION = "0.11.3";
 const CARD_VERSION = new URL(import.meta.url).searchParams.get("v")?.match(/^\d+\.\d+\.\d+/)?.[0] || FALLBACK_VERSION;
 
 /* ===================== Automatisch neu laden nach einem Update =====================
@@ -548,9 +548,43 @@ class TaskBoardCard extends HTMLElement {
   _canPickList() { return this._hasField("list") && !this._scope(); } // Eingabefeld im Formular
   _listName(id) { return this._lists.find((l) => l.id === id)?.name || id; }
   _fillLists() {
-    if (!this._listOptions) return;
-    this._listOptions.replaceChildren(...this._lists.map((l) => h("option", { value: l.name })));
+    if (!this._listSelect) return;
+    this._syncListPicker();
     this._updateListHint();
+    this._renderCategories();
+  }
+  /* Die erste Liste ist die Standardliste, sie entspricht dem leeren Feld */
+  _syncListPicker() {
+    const [general, ...others] = this._lists.map((l) => l.name);
+    const text = this._listInput.value.trim();
+    if (general && !this._listInput._new && this._findList(text) === this._lists[0].id) this._listInput.value = "";
+    this._syncPicker(this._listSelect, this._listInput, others, general && `📂 ${general}`, this._t("list_option_new"));
+  }
+  /* Auswahlfeld zu einem Textfeld: Der Wert steht immer im Textfeld, sichtbar ist es nur für einen neuen Namen.
+     Ohne Auswahlmöglichkeiten (emptyLabel fehlt) bleibt es beim Textfeld. */
+  _syncPicker(select, input, names, emptyLabel, newLabel) {
+    select.hidden = !emptyLabel;
+    if (!emptyLabel) { input.hidden = false; return; }
+    const sig = JSON.stringify([emptyLabel, newLabel, names]);
+    if (select._sig !== sig) {
+      select._sig = sig;
+      select.replaceChildren(
+        h("option", { value: "", text: emptyLabel }),
+        ...names.map((n) => h("option", { value: `=${n}`, text: n })),
+        h("option", { value: "+", text: newLabel })
+      );
+    }
+    const text = input.value.trim().toLowerCase();
+    const match = names.find((n) => n.toLowerCase() === text);
+    if (text && !match) input._new = true;
+    select.value = input._new ? "+" : match ? `=${match}` : "";
+    input.hidden = !input._new;
+  }
+  _onPick(select, input) {
+    input._new = select.value === "+";
+    input.value = select.value.startsWith("=") ? select.value.slice(1) : "";
+    input.hidden = !input._new;
+    if (input._new) input.focus();
   }
   /* Hinweis, wenn der getippte Name noch keine Liste ist */
   _updateListHint() {
@@ -590,8 +624,7 @@ class TaskBoardCard extends HTMLElement {
     this._chips = h("div", { class: "row" });
     this._priority = h("select");
     this._category = h("input", { type: "text", maxLength: 40, autocomplete: "off" });
-    this._category.setAttribute("list", "tb-cats"); // "list" ist schreibgeschützt, daher als Attribut
-    this._catList = h("datalist", { id: "tb-cats" });
+    this._catSelect = h("select", { class: "pick", hidden: true, onchange: () => this._onPick(this._catSelect, this._category) });
     this._notes = h("textarea", { maxLength: 500, rows: 2 });
     this._repeat.addEventListener("change", () => { this._syncRepeat(); this._syncRotate(); });
     this._rotateBox = h("input", { type: "checkbox" });
@@ -599,13 +632,12 @@ class TaskBoardCard extends HTMLElement {
     this._rotateRow = h("label", { class: "rot", hidden: true }, this._rotateBox, this._rotateText);
     this._rowDate = h("div", { class: "row" }, this._date, this._time, this._repeat);
     this._listInput = h("input", { type: "text", maxLength: 40, autocomplete: "off", oninput: () => { this._updateListHint(); this._renderCategories(); } });
-    this._listInput.setAttribute("list", "tb-lists");
-    this._listOptions = h("datalist", { id: "tb-lists" });
+    this._listSelect = h("select", { class: "pick", hidden: true, onchange: () => { this._onPick(this._listSelect, this._listInput); this._updateListHint(); this._renderCategories(); } });
     this._listHint = h("div", { class: "hint", hidden: true, "aria-live": "polite" });
     this._priority.classList.add("prio-select");
     this._rowMeta = h("div", { class: "row" }, this._priority);
-    this._rowList = h("div", { class: "row" }, this._listInput, this._listOptions);
-    this._rowCat = h("div", { class: "row sub" }, this._category, this._catList); // Unterebene der Liste
+    this._rowList = h("div", { class: "row" }, this._listSelect, this._listInput);
+    this._rowCat = h("div", { class: "row sub" }, this._catSelect, this._category); // Unterebene der Liste
     this._extras = h("div", { class: "extras" }, this._rowDate, this._repRow, this._quick, this._chips, this._rotateRow, this._rowMeta, this._rowList, this._listHint, this._rowCat, this._notes);
     this._stats = h("div", { class: "stats", hidden: true });
     this._undo = h("div", { class: "undo", hidden: true, role: "status" });
@@ -705,10 +737,9 @@ class TaskBoardCard extends HTMLElement {
     this._quick.hidden = !(has("quick_dates") && has("date"));
     this._chips.hidden = !has("persons") || !this._chips.childNodes.length;
     this._priority.hidden = !has("priority");
-    this._category.hidden = !has("category");
     this._rowCat.hidden = !has("category");
-    this._listInput.hidden = !this._canPickList();
-    this._rowList.hidden = this._listInput.hidden;
+    this._rowList.hidden = !this._canPickList();
+    this._syncListPicker();
     this._rowMeta.hidden = !has("priority");
     this._updateListHint();
     this._renderCategories();
@@ -813,6 +844,8 @@ class TaskBoardCard extends HTMLElement {
     this._repeat.setAttribute("aria-label", t("repeat"));
     this._rotateText.textContent = t("rotate");
     this._priority.setAttribute("aria-label", t("priority"));
+    this._listSelect.setAttribute("aria-label", t("list"));
+    this._catSelect.setAttribute("aria-label", t("category"));
     this._listInput.setAttribute("aria-label", t("list"));
     this._listInput.placeholder = t("list_ph");
     this._category.placeholder = t("category_ph");
@@ -881,11 +914,11 @@ class TaskBoardCard extends HTMLElement {
 
   /* Kategorie-Vorschläge: nur die der gewählten Liste (eine neue Liste hat noch keine) */
   _renderCategories() {
-    if (!this._catList) return;
+    if (!this._catSelect) return;
     const list = this._formListId();
     const tasks = list === null ? this._tasks : this._tasks.filter((t) => (t.list || "general") === list);
     const cats = [...new Set(tasks.map((t) => t.category).filter(Boolean))].sort();
-    this._catList.replaceChildren(...cats.map((c) => h("option", { value: c })));
+    this._syncPicker(this._catSelect, this._category, cats, cats.length ? this._t("group_nocat") : "", this._t("cat_option_new"));
   }
 
   _renderPersons() {
@@ -956,6 +989,7 @@ class TaskBoardCard extends HTMLElement {
     this._fillPriority("normal");
     this._rotateBox.checked = false;
     this._listInput.value = "";
+    this._listInput._new = this._category._new = false;
     this._selected.clear();
     this._submit.textContent = this._t("add");
     this._cancel.hidden = true;
@@ -975,6 +1009,7 @@ class TaskBoardCard extends HTMLElement {
     this._time.value = task.due && task.due.length > 10 ? task.due.slice(11, 16) : "";
     this._fillRepeat(task.repeat || null);
     this._fillPriority(task.priority || "normal");
+    this._listInput._new = this._category._new = false;
     this._category.value = task.category || "";
     this._listInput.value = task.list ? this._listName(task.list) : "";
     this._notes.value = task.notes || "";
