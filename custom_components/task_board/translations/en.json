@@ -3,39 +3,67 @@
     "step": {
       "user": {
         "title": "Task Board",
-        "description": "Sets up Task Board. Afterwards the “Task Board” card is available in your dashboard's card picker."
+        "description": "Language and look. You can change everything later under “Configure”.",
+        "data": {
+          "language": "Language of the card and notifications",
+          "card_design": "Card design"
+        }
       }
     },
     "abort": {
       "single_instance_allowed": "Task Board is already set up."
+    },
+    "create_entry": {
+      "default": "Task Board is set up. Now add the “Task Board” card to your dashboard. You find everything else under “Configure”."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Task Board – Settings",
-        "description": "General settings. Under “People to choose from” you decide who can be assigned in the card (empty = everyone).",
+        "title": "Task Board",
+        "menu_options": {
+          "general": "General",
+          "notifications": "Notifications",
+          "tasks": "Tasks",
+          "lists_persons": "Lists and people"
+        }
+      },
+      "general": {
+        "title": "General",
         "data": {
           "language": "Language of the card and notifications",
-          "card_design": "Card design",
-          "retention_days": "Remove completed tasks after … days",
-          "default_due": "Preset date for new tasks",
-          "reminder_lead_days": "Remind … days before due date (0 = same day)",
+          "card_design": "Card design"
+        }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "When to remind and on which phone. Pick each person's notification service (e.g. notify.mobile_app_pixel_8), you can also type your own service. Empty = no notification.",
+        "data": {
           "reminder_time": "Time of the reminders",
+          "reminder_lead_days": "Remind … days before due date (0 = same day)",
           "remind_on_due_day": "Additional reminder on the due date",
           "remind_overdue_daily": "Remind daily while a task is overdue",
           "notify_on_assign": "Notify a person when a task is assigned to them",
-          "notify_on_done": "Notify the creator and assignees when someone else completes the task",
-          "persons": "People to choose from (empty = all)",
-          "lists": "Lists"
-        },
-        "data_description": {
-          "lists": "Additional lists besides “General”, e.g. Household or Garden. Every list gets its own to-do list. Type a name and press Enter."
+          "notify_on_done": "Notify the creator and assignees when someone else completes the task"
         }
       },
-      "notify": {
-        "title": "Task Board – Notifications",
-        "description": "Pick each person's phone notification service from the list (e.g. notify.mobile_app_pixel_8). You can also type your own service."
+      "tasks": {
+        "title": "Tasks",
+        "data": {
+          "default_due": "Preset date for new tasks",
+          "retention_days": "Remove completed tasks after … days"
+        }
+      },
+      "lists_persons": {
+        "title": "Lists and people",
+        "data": {
+          "lists": "Lists",
+          "persons": "People to choose from (empty = all)"
+        },
+        "data_description": {
+          "lists": "Additional lists besides “General”, e.g. Household or Garden. Every list gets its own to-do list. Type a name and press Enter.",
+          "persons": "Who can be assigned in the card. You choose from the people in Home Assistant."
+        }
       }
     }
   },

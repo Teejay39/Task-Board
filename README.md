@@ -43,7 +43,7 @@ More in [Using Task Board](https://github.com/Teejay39/Task-Board/blob/main/docs
 
 ## Setup
 
-1. **Settings → Devices & services → Add integration → Task Board**
+1. **Settings → Devices & services → Add integration → Task Board** and choose language and card design
 2. Edit your dashboard → **Add card → Task Board**. All options are in the visual editor.
 
 The card loads itself, no dashboard resource needs to be added. After an update, open pages (for example a wall tablet) reload themselves once, as soon as nobody is typing or editing.
@@ -81,23 +81,40 @@ All options, YAML examples and the mini display are described in [Cards](https:/
 
 ## Settings
 
-**Settings → Devices & services → Task Board → Configure** (two steps). Everything is set there:
+**Settings → Devices & services → Task Board → Configure** opens a menu with four categories:
+
+### General
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Language | Automatic | Card and notifications: automatic (same as Home Assistant), Deutsch or English |
 | Card design | Classic | **Classic** is the list you know, **Modern** shows every task as a tile, see [Design](#design). Applies to the card and the mini display |
-| Remove completed tasks after … days | 3 | Completed tasks disappear after this many days |
-| Preset date for new tasks | Tomorrow | None, today, tomorrow, in 3 days or in 1 week |
-| Remind … days before due date | 1 | `0` = on the due date itself |
+
+### Notifications
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
 | Reminder time | 09:00 | Time of day the reminders are sent |
+| Remind … days before due date | 1 | `0` = on the due date itself |
 | Additional reminder on the due date | off | Second reminder on the day itself |
 | Remind daily while overdue | off | One reminder per day for overdue tasks |
 | Notify when assigned | on | The person gets a message when a task is assigned to them |
 | Notify creator when completed | on | The creator gets a message when someone else completes the task |
+| Phone of each person | none | Pick the person's phone from the list, or type your own service |
+
+### Tasks
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Preset date for new tasks | Tomorrow | None, today, tomorrow, in 3 days or in 1 week |
+| Remove completed tasks after … days | 3 | Completed tasks disappear after this many days |
+
+### Lists and people
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
 | Lists | none | Additional lists next to "General", for example Household or Garden. Type a name and press Enter |
 | People to choose from | all | Which `person` entities can be assigned (e.g. hide a car) |
-| Notification service per person | none | Second step: pick the person's phone from the list, or type your own service |
 
 Notifications that tell you who did something need your login to be linked to a person
 (Settings → People → the person → allow login).

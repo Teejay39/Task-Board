@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+- **Changed: new settings menu, the same in all my integrations.** Task Board, Garage, Valve Watch and Lebensretter now share one structure. If you know one, you know them all. You find it under **Settings → Devices & services → Task Board → Configure**.
+- **Changed:** The menu always starts with **General** and **Notifications**. After that come the categories only Task Board has: **Tasks**, **Lists and people**. Each category is saved on its own.
+- **Changed:** Setting up the integration follows the same pattern everywhere: it only asks for what is needed, everything else can be changed later. All your existing settings are kept.
+- **Changed:** The phone of each person is now set under **Notifications**, together with the reminders. An empty field means no notification.
+- **New:** Language and card design can be chosen right when you add Task Board. Both are preset, so you can simply continue.
+
 ## 0.10.1
 
 - **Fixed:** The cards sometimes showed "Configuration error" after opening a dashboard, until you reloaded the page. They now wait for Home Assistant to be ready before registering.
