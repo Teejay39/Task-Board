@@ -3,7 +3,7 @@
 /* Die Version kommt aus der Adresse, unter der die Karte geladen wurde (?v=<Version>-<Hash>). Damit erkennt sie, dass der
    Browser eine alte Version geladen hat. Der Notfallwert gilt nur, wenn die Adresse keine Version trägt; er muss zu
    FRONTEND_VERSION in const.py passen (ein Test prüft das). */
-const FALLBACK_VERSION = "0.11.1";
+const FALLBACK_VERSION = "0.11.2";
 const CARD_VERSION = new URL(import.meta.url).searchParams.get("v")?.match(/^\d+\.\d+\.\d+/)?.[0] || FALLBACK_VERSION;
 
 /* ===================== Automatisch neu laden nach einem Update =====================
@@ -367,8 +367,8 @@ const STYLE = `
   .modern .divider::before, .modern .divider::after { content: none; }
   .modern .filters { margin: 0 0 12px; }
   .modern .undo { margin: 4px 0 8px; }
-  .modern form { margin: 12px 0 0; padding-top: 14px; border-top: 1px solid var(--divider-color); }
-  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+  .modern form { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid var(--divider-color); }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
   .acts button, .acts button.chip { flex: 1 1 auto; max-width: 280px; justify-content: center; min-height: 40px; padding: 10px 12px; border: 0; border-radius: 20px; background: var(--secondary-background-color); font-size: 0.85rem; }
   .acts button.chip[aria-pressed=true] { background: var(--primary-color); }
   .modern .task { break-inside: avoid; }
@@ -649,7 +649,7 @@ class TaskBoardCard extends HTMLElement {
     return (own === "classic" || own === "modern" ? own : this._designSetting) === "modern";
   }
 
-  /* "Modern" ordnet dieselben Bausteine um: Formular und Knöpfe stehen unten. Nur beim Wechsel, damit der Fokus bleibt */
+  /* "Modern" ordnet dieselben Bausteine um: oben erst die Knöpfe, darunter das Formular. Nur beim Wechsel, damit der Fokus bleibt */
   _applyDesign() {
     if (!this._card) return;
     const design = this._modern() ? "modern" : "classic";
@@ -659,7 +659,7 @@ class TaskBoardCard extends HTMLElement {
     this._card.classList.toggle("modern", modern);
     if (modern) {
       this._acts.append(this._newBtn, this._mineBtn);
-      this._card.append(this._head, this._filters, this._listEl, this._stats, this._undo, this._form, this._acts);
+      this._card.append(this._head, this._acts, this._form, this._filters, this._listEl, this._stats, this._undo);
     } else {
       this._headRight.append(this._mineBtn);
       this._card.append(this._head, this._form, this._undo, this._filters, this._listEl, this._stats);
