@@ -34,7 +34,7 @@ EVENT_REMINDER = f"{DOMAIN}_reminder"
 PLATFORMS = ["sensor", "todo", "calendar"]
 
 # Bei jedem Release zusammen mit manifest.json und FALLBACK_VERSION in task-board-card.js erhöhen (ein Test prüft das)
-FRONTEND_VERSION = "0.11.1"
+FRONTEND_VERSION = "0.11.2"
 CARD_URL = "/task_board_static/task-board-card.js"
 # Unter /api/, weil der Service Worker von Home Assistant dort nie etwas zwischenspeichert
 LOADER_URL = "/api/task_board/card.js"

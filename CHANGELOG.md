@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.2
+
+- **Changed:** In the Modern design, **+ New task** and **Only mine** are now at the top of the card instead of the bottom, so you no longer have to scroll past all your tasks. The form for a new task opens right there. The Classic design is unchanged.
+
 ## 0.11.1
 
 - **New: back to the menu.** After **OK** in a category you return to the settings menu and can open the next one, without opening the dialog again. Every category is saved right away. **Done** closes the dialog.

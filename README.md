@@ -60,7 +60,7 @@ The default: a compact list with the form at the top, grouped by due date.
 
 ### Modern
 
-Every task is a tile with a grey circle to tick it off and a coloured edge (red overdue, orange today or tomorrow, green later, grey without a date). The top shows the state ("All in order", "2 due soon", "1 overdue"), the buttons sit at the bottom. A wide card shows two columns.
+Every task is a tile with a grey circle to tick it off and a coloured edge (red overdue, orange today or tomorrow, green later, grey without a date). The top shows the state ("All in order", "2 due soon", "1 overdue"), **+ New task** and **Only mine** sit at the top, and the form opens right below them. A wide card shows two columns.
 
 <p align="center"><a href="https://github.com/Teejay39/Task-Board/blob/main/docs/images/card-modern.png"><img src="docs/images/card-modern.png" alt="The Modern design" width="260"></a>
 <a href="https://github.com/Teejay39/Task-Board/blob/main/docs/images/card-modern-wide.png"><img src="docs/images/card-modern-wide.png" alt="The Modern design on a wide card" width="520"></a></p>
