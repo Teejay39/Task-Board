@@ -3,39 +3,67 @@
     "step": {
       "user": {
         "title": "Task Board",
-        "description": "Richtet das Task Board ein. Danach findest du die Karte „Task Board“ im Karten-Dialog deines Dashboards."
+        "description": "Sprache und Aussehen. Du kannst alles später unter „Konfigurieren“ ändern.",
+        "data": {
+          "language": "Sprache der Karte und der Benachrichtigungen",
+          "card_design": "Design der Karte"
+        }
       }
     },
     "abort": {
       "single_instance_allowed": "Task Board ist bereits eingerichtet."
+    },
+    "create_entry": {
+      "default": "Task Board ist eingerichtet. Füge jetzt die Karte „Task Board“ zu deinem Dashboard hinzu. Alles Weitere findest du unter „Konfigurieren“."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Task Board – Einstellungen",
-        "description": "Allgemeine Einstellungen. Bei „Personen zur Auswahl“ legst du fest, wer in der Karte zugewiesen werden kann (leer = alle).",
+        "title": "Task Board",
+        "menu_options": {
+          "general": "Allgemein",
+          "notifications": "Benachrichtigungen",
+          "tasks": "Aufgaben",
+          "lists_persons": "Listen und Personen"
+        }
+      },
+      "general": {
+        "title": "Allgemein",
         "data": {
           "language": "Sprache der Karte und der Benachrichtigungen",
-          "card_design": "Design der Karte",
-          "retention_days": "Erledigte Aufgaben nach … Tagen entfernen",
-          "default_due": "Voreingestelltes Datum bei neuen Aufgaben",
-          "reminder_lead_days": "Erinnerung … Tage vor Fälligkeit (0 = am Tag selbst)",
+          "card_design": "Design der Karte"
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "description": "Wann erinnert wird und auf welchem Handy. Wähle pro Person den Benachrichtigungsdienst (z. B. notify.mobile_app_pixel_8), eigene Dienste kannst du auch eintippen. Leer = keine Benachrichtigung.",
+        "data": {
           "reminder_time": "Uhrzeit der Erinnerungen",
+          "reminder_lead_days": "Erinnerung … Tage vor Fälligkeit (0 = am Tag selbst)",
           "remind_on_due_day": "Zusätzliche Erinnerung am Fälligkeitstag",
           "remind_overdue_daily": "Täglich erinnern, solange eine Aufgabe überfällig ist",
           "notify_on_assign": "Person benachrichtigen, wenn ihr eine Aufgabe zugewiesen wird",
-          "notify_on_done": "Ersteller und Zuständige benachrichtigen, wenn jemand anderes die Aufgabe erledigt",
-          "persons": "Personen zur Auswahl (leer = alle)",
-          "lists": "Listen"
-        },
-        "data_description": {
-          "lists": "Weitere Listen neben „Allgemein“, z. B. Haushalt oder Garten. Pro Liste entsteht eine eigene To-do-Liste. Namen eintippen und mit Enter bestätigen."
+          "notify_on_done": "Ersteller und Zuständige benachrichtigen, wenn jemand anderes die Aufgabe erledigt"
         }
       },
-      "notify": {
-        "title": "Task Board – Benachrichtigungen",
-        "description": "Wähle pro Person den Benachrichtigungsdienst des Handys aus der Liste (z. B. notify.mobile_app_pixel_8). Eigene Dienste kannst du auch eintippen."
+      "tasks": {
+        "title": "Aufgaben",
+        "data": {
+          "default_due": "Voreingestelltes Datum bei neuen Aufgaben",
+          "retention_days": "Erledigte Aufgaben nach … Tagen entfernen"
+        }
+      },
+      "lists_persons": {
+        "title": "Listen und Personen",
+        "data": {
+          "lists": "Listen",
+          "persons": "Personen zur Auswahl (leer = alle)"
+        },
+        "data_description": {
+          "lists": "Weitere Listen neben „Allgemein“, z. B. Haushalt oder Garten. Pro Liste entsteht eine eigene To-do-Liste. Namen eintippen und mit Enter bestätigen.",
+          "persons": "Wer in der Karte zugewiesen werden kann. Zur Auswahl stehen die Personen aus Home Assistant."
+        }
       }
     }
   },

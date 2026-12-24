@@ -20,7 +20,7 @@ because dates are only recognised at the end.
 ## Several lists
 
 By default there is one list, "General". Create more lists right in the card by typing a new name into the list field,
-or under **Settings → Devices & services → Task Board → Configure** (type a name, press Enter). Removing a list works there too.
+or under **Settings → Devices & services → Task Board → Configure → Lists and people** (type a name, press Enter). Removing a list works there too.
 
 - Every card shows **all lists** unless you set `list: Household` (name or ID). Then it only shows that list, and new tasks go there.
 - Without `list`, the form has a **list field**: start typing to pick a list, or type a new name and the list is created when you save (a note shows "New list ... will be created").
