@@ -8,9 +8,11 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.task_board.const import DOMAIN
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
-MENU = ["general", "notifications", "tasks", "lists_persons"]
+CATEGORIES = ["general", "notifications", "tasks", "lists_persons"]
+MENU = [*CATEGORIES, "finish"]
 OPTIONS = {
     "language": "de",
     "card_design": "modern",
@@ -62,12 +64,12 @@ async def test_setup_stores_language_and_design(hass: HomeAssistant) -> None:
     assert result["options"] == {"language": "en", "card_design": "modern"}
 
 
-@pytest.mark.parametrize("step", MENU)
+@pytest.mark.parametrize("step", CATEGORIES)
 async def test_saving_unchanged_keeps_every_setting(hass: HomeAssistant, entry, step: str) -> None:
     """Auch bestehende Installationen: jede Kategorie zeigt die gespeicherten Werte und verliert keine anderen."""
     result = await _open(hass, entry, step)
     result = await hass.config_entries.options.async_configure(result["flow_id"], _shown(result))
-    assert result["type"] == "create_entry"
+    assert result["type"] == "menu"
     assert dict(entry.options) == OPTIONS
 
 
@@ -99,6 +101,33 @@ async def test_every_field_has_a_text(hass: HomeAssistant, entry, language: str)
     path = Path(__file__).parent.parent / "custom_components" / "task_board" / "translations" / f"{language}.json"
     steps = json.loads(path.read_text(encoding="utf-8"))["options"]["step"]
     assert list(steps["init"]["menu_options"]) == MENU
-    for step in MENU:
+    for step in CATEGORIES:
         fields = {name for name in _shown(await _open(hass, entry, step)) if not name.startswith("Handy von")}
         assert fields == set(steps[step]["data"])
+
+
+async def test_several_categories_in_one_dialog(hass: HomeAssistant, entry) -> None:
+    """Nach jeder Kategorie zurück ins Menü. Jede ist sofort gespeichert, obwohl Task Board dabei neu lädt."""
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    configure = hass.config_entries.options.async_configure
+    flow_id = (await _open(hass, entry, "general"))["flow_id"]
+
+    result = await configure(flow_id, {"language": "en", "card_design": "classic"})
+    assert result["type"] == "menu"
+    assert result["menu_options"] == MENU
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    expected = {**OPTIONS, "language": "en", "card_design": "classic"}
+    assert dict(entry.options) == expected  # auch wenn der Dialog jetzt mit dem X geschlossen wird
+
+    await configure(flow_id, {"next_step_id": "tasks"})
+    result = await configure(flow_id, {"default_due": "none", "retention_days": 5})
+    assert result["type"] == "menu"
+    await hass.async_block_till_done()
+
+    result = await configure(flow_id, {"next_step_id": "finish"})
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert dict(entry.options) == {**expected, "default_due": "none", "retention_days": 5}
+    assert entry.state is ConfigEntryState.LOADED

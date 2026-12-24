@@ -21,11 +21,13 @@
     "step": {
       "init": {
         "title": "Task Board",
+        "description": "“OK” saves a category right away and brings you back here.",
         "menu_options": {
           "general": "General",
           "notifications": "Notifications",
           "tasks": "Tasks",
-          "lists_persons": "Lists and people"
+          "lists_persons": "Lists and people",
+          "finish": "Done"
         }
       },
       "general": {
