@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import pytest
+from pytest_homeassistant_custom_component.common import async_mock_service
 
-from custom_components.task_board.const import CONF_LISTS
+from custom_components.task_board.const import CONF_LISTS, CONF_NOTIFY
 from custom_components.task_board.manager import TaskManager, _clean_repeat, slugify
 from homeassistant.core import HomeAssistant
 
@@ -225,3 +226,48 @@ def test_done_without_person_is_plain(lang) -> None:
     title, text = build_notification(lang, "done", {"title": "Müll"}, who=None)
     assert "Müll" in title
     assert text == "Müll"  # keine Zusatzzeile, nur der Aufgabentitel als Fallback
+
+
+@pytest.mark.parametrize(
+    ("language", "every", "label"),
+    [("de", 1, "Jährlich"), ("de", 2, "Alle 2 Jahre"), ("en", 1, "Yearly"), ("en", 2, "Every 2 years")],
+)
+def test_yearly_notification(language: str, every: int, label: str) -> None:
+    from custom_components.task_board.i18n import build_notification
+
+    task = {"title": "TÜV", "repeat": {"unit": "year", "every": every}}
+    assert f"🔁 {label}" in build_notification(language, "snooze", task)[1]
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_every_repeat_unit_has_a_text(language: str) -> None:
+    from custom_components.task_board.i18n import build_notification
+    from custom_components.task_board.manager import REPEAT_UNITS
+
+    for unit in REPEAT_UNITS:
+        for every in (1, 2, 3):
+            build_notification(language, "snooze", {"title": "x", "repeat": {"unit": unit, "every": every}})
+
+
+async def test_broken_task_does_not_stop_other_notifications(
+    hass: HomeAssistant, mgr: TaskManager, monkeypatch
+) -> None:
+    """Scheitert schon der Bau einer Nachricht, bekommen die übrigen Empfänger und Aufgaben ihre trotzdem."""
+    from custom_components.task_board import manager
+
+    calls = async_mock_service(hass, "notify", "mobile_app_a")
+    opt = mgr._opt
+    targets = {"person.a": "notify.mobile_app_a"}
+    monkeypatch.setattr(mgr, "_opt", lambda key, default=None: targets if key == CONF_NOTIFY else opt(key, default))
+    real = manager.build_notification
+
+    def build(lang, kind, task, **ctx):
+        if task["title"] == "kaputt":
+            raise KeyError("r_custom_year")
+        return real(lang, kind, task, **ctx)
+
+    monkeypatch.setattr(manager, "build_notification", build)
+    for title in ("kaputt", "heil"):
+        task = manager._normalize({"title": title, "assignees": ["person.a"]})
+        await mgr._async_notify(["person.a"], task, "snooze")
+    assert len(calls) == 1

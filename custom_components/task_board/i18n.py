@@ -55,9 +55,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "r_week": "Wöchentlich",
         "r_week2": "Alle 2 Wochen",
         "r_month": "Monatlich",
+        "r_year": "Jährlich",
         "r_custom_day": "Alle {n} Tage",
         "r_custom_week": "Alle {n} Wochen",
         "r_custom_month": "Alle {n} Monate",
+        "r_custom_year": "Alle {n} Jahre",
     },
     "en": {
         "today_title": "🔔 Due today: {title}",
@@ -98,9 +100,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "r_week": "Weekly",
         "r_week2": "Every 2 weeks",
         "r_month": "Monthly",
+        "r_year": "Yearly",
         "r_custom_day": "Every {n} days",
         "r_custom_week": "Every {n} weeks",
         "r_custom_month": "Every {n} months",
+        "r_custom_year": "Every {n} years",
     },
 }
 
@@ -142,7 +146,7 @@ def _names(lang: str, names: list[str]) -> str:
 
 def _repeat_label(lang: str, repeat: dict[str, Any]) -> str:
     key = f"{repeat['unit']}:{repeat['every']}"
-    preset = {"day:1": "r_day", "week:1": "r_week", "week:2": "r_week2", "month:1": "r_month"}.get(key)
+    preset = {"day:1": "r_day", "week:1": "r_week", "week:2": "r_week2", "month:1": "r_month", "year:1": "r_year"}.get(key)
     if preset:
         return _t(lang, preset)
     return _t(lang, f"r_custom_{repeat['unit']}", n=repeat["every"])

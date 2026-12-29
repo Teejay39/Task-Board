@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.4
+
+- **Fixed:** Reminders for tasks that repeat yearly were never sent. They now arrive and say **Yearly** or **Every 2 years**.
+- **Fixed:** A single task with broken data could stop the reminders for other tasks. Now only that one notification is skipped and written to the log.
+- **Changed:** Open pages no longer reload by themselves after an update. Every card, including the mini display, shows **New version available** with a **Reload** button; one tap updates all cards. A mini display that is hidden because there is nothing to do appears for this notice. The button shows up from the next update on: pages still running 0.11.3 reload by themselves one last time.
+
 ## 0.11.3
 
 - **Fixed:** On the phone, the card did not show your existing lists, so you had to type the name by hand. List is now a normal drop-down: tap it and pick. **New list …** opens a text field for a new name. Category works the same way.

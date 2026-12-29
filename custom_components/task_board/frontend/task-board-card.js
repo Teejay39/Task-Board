@@ -3,52 +3,31 @@
 /* Die Version kommt aus der Adresse, unter der die Karte geladen wurde (?v=<Version>-<Hash>). Damit erkennt sie, dass der
    Browser eine alte Version geladen hat. Der Notfallwert gilt nur, wenn die Adresse keine Version trägt; er muss zu
    FRONTEND_VERSION in const.py passen (ein Test prüft das). */
-const FALLBACK_VERSION = "0.11.3";
+const FALLBACK_VERSION = "0.11.4";
 const CARD_VERSION = new URL(import.meta.url).searchParams.get("v")?.match(/^\d+\.\d+\.\d+/)?.[0] || FALLBACK_VERSION;
 
-/* ===================== Automatisch neu laden nach einem Update =====================
+/* ===================== Hinweis nach einem Update =====================
    Eine offene Seite (z. B. Wandtablet) behält sonst die alte Karte. Nach jeder (Wieder-)Verbindung wird die Version
-   der Integration abgefragt; ist sie neuer, lädt die Seite einmal neu, sobald es niemanden stört. */
-const RELOAD_KEY = "task-board-reloaded-for";
-const liveCards = new Set(); // Karten, die gerade auf der Seite sind
+   der Integration abgefragt; ist sie neuer, zeigt jede Karte „Neu laden“. Neu geladen wird nur auf Tippen. */
+const liveCards = new Set(); // Karten auf der Seite, auch ausgeblendete Mini-Anzeigen
+let updateReady = false;
 let watchedConnection = null;
 let versionTimer = null;
-let reloadTimer = null;
-let lastInput = 0;
-for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
 
 const isNewer = (a, b) => {
   const [x, y] = [a, b].map((v) => String(v || "").split(".").map((n) => parseInt(n, 10) || 0));
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 };
-/* Schon einmal für diese Version neu geladen? Ohne Speicher lieber nie automatisch, sonst droht eine Endlosschleife */
-const reloadTried = (version) => {
-  try { return sessionStorage.getItem(RELOAD_KEY) === version; } catch (e) { return true; }
-};
-/* Nicht mitten in einer Eingabe, einem offenen Dialog oder beim Bearbeiten des Dashboards */
-const reloadDisturbs = () => {
-  if (![...liveCards].some((c) => c.isConnected)) return true; // andere Seite, z. B. Einstellungen
-  if (Date.now() - lastInput < 10000) return true;
-  if (new URLSearchParams(location.search).has("edit") || history.state?.dialog) return true;
-  let el = document.activeElement;
-  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-  if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) && el.type !== "checkbox") return true;
-  return [...liveCards].some((c) => c.hasUnsavedInput?.());
-};
-const reloadWhenIdle = (version) => {
-  clearTimeout(reloadTimer);
-  if (reloadTried(version)) return;
-  if (reloadDisturbs()) { reloadTimer = setTimeout(() => reloadWhenIdle(version), 3000); return; }
-  try { sessionStorage.setItem(RELOAD_KEY, version); } catch (e) { return; }
-  location.reload();
-};
 /* Startet Home Assistant noch, kennt es den Befehl noch nicht: dann etwas später noch einmal fragen */
 const checkVersion = async (connection, tries = 60) => {
   clearTimeout(versionTimer);
   try {
     const { version } = await connection.sendMessagePromise({ type: "task_board/version" });
-    if (isNewer(version, CARD_VERSION)) reloadWhenIdle(version);
+    if (isNewer(version, CARD_VERSION)) {
+      updateReady = true;
+      liveCards.forEach((card) => card.showUpdate());
+    }
   } catch (e) {
     if (tries > 0) versionTimer = setTimeout(() => checkVersion(connection, tries - 1), 5000);
   }
@@ -59,6 +38,26 @@ const watchVersion = (connection) => {
   connection.addEventListener("ready", () => checkVersion(connection));
   checkVersion(connection);
 };
+
+/* Die Leiste steht oben in jeder Karte und bleibt verborgen, bis es eine neue Version gibt */
+const updateBar = () => {
+  const text = h("span");
+  const button = h("button", { type: "button", onclick: () => location.reload() });
+  const bar = h("div", { class: "upd", role: "status", hidden: true }, text, button);
+  bar.label = (t) => {
+    if (!updateReady) return;
+    text.textContent = t("update_available");
+    button.textContent = t("update_reload");
+    bar.hidden = false;
+  };
+  return bar;
+};
+const UPDATE_STYLE = `
+  .upd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; margin-bottom: 10px;
+    border-radius: 8px; font-size: 0.875rem; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
+  .upd button { font: inherit; font-weight: 500; border: none; border-radius: 16px; min-height: 32px; padding: 4px 14px; cursor: pointer;
+    background: var(--primary-color); color: var(--text-primary-color, #fff); }
+`;
 
 /* ===================== Abo auf die Aufgaben =====================
    Nach einem Neustart meldet die Oberfläche alte Abos oft an, bevor die Integration bereit ist, und gibt dann still auf:
@@ -427,13 +426,9 @@ class TaskBoardCard extends HTMLElement {
     watchVersion(hass.connection);
   }
 
-  connectedCallback() { liveCards.add(this); this._ensureSubscribed(); }
+  connectedCallback() { liveCards.add(this); this.showUpdate(); this._ensureSubscribed(); }
 
-  /* Aufgeklapptes Formular, angefangene Aufgabe oder noch mögliches "Rückgängig": dann nicht automatisch neu laden */
-  hasUnsavedInput() {
-    const typed = [this._title, this._time, this._category, this._listInput, this._notes].some((el) => el?.value.trim());
-    return !!(this._editing || this._expanded || this._formOpen || this._dateTouched || this._selected.size || typed || (this._undo && !this._undo.hidden));
-  }
+  showUpdate() { if (this._update && TR.en) this._update.label((key) => this._t(key)); }
 
   disconnectedCallback() {
     liveCards.delete(this);
@@ -600,7 +595,7 @@ class TaskBoardCard extends HTMLElement {
 
   _build() {
     const root = this.shadowRoot;
-    root.replaceChildren(h("style", { textContent: STYLE }));
+    root.replaceChildren(h("style", { textContent: UPDATE_STYLE + STYLE }));
 
     this._heading = h("div", { class: "head-text" });
     this._counter = h("span", { class: "counter", hidden: true });
@@ -661,6 +656,8 @@ class TaskBoardCard extends HTMLElement {
     this._headRight = h("div", { class: "head-right" }, this._counter, this._pill, this._mineBtn);
     this._head = h("div", { class: "head" }, this._heading, this._headRight);
     this._card = h("ha-card", { class: this._cfg.density === "compact" ? "compact" : "" }, this._head, form, this._undo, this._filters, this._listEl, this._stats);
+    this._update = updateBar();
+    this._card.prepend(this._update);
     root.append(this._card);
 
     this._personSig = "";
@@ -830,6 +827,7 @@ class TaskBoardCard extends HTMLElement {
     const lang = this._lang();
     this._ensureTexts();
     if (!TR.en) return; // noch nicht geladen: nach dem Laden erneut
+    this.showUpdate();
     const stamp = `${lang}|${usableLang(lang)}`;
     if (stamp === this._appliedLang) return;
     this._appliedLang = stamp;
@@ -1432,6 +1430,8 @@ const BADGE_STYLE = `
   }
   ha-card { padding-top: 6px; padding-bottom: 6px; }
   .badge { align-items: flex-start; }
+  ha-card { flex-wrap: wrap; }
+  .upd { flex: 1 1 100%; margin: 4px 0; }
   .ico { margin-top: 5px; }
 
   /* Design "Modern": Zahlen als Statusfelder, jede Aufgabe als Kachel mit grauem Symbol und farbigem Rand */
@@ -1488,9 +1488,12 @@ class TaskBoardBadge extends HTMLElement {
   get preview() { return !!this._preview; }
 
   connectedCallback() { liveCards.add(this); this._ensureSubscribed(); }
+
+  showUpdate() { this._render(); }
+
   /* Selbst ausgeblendet: Verbindung halten (ältere HA-Versionen nehmen ausgeblendete Karten aus dem DOM),
      damit die Karte zurückkommt, sobald es wieder etwas zu tun gibt */
-  disconnectedCallback() { liveCards.delete(this); if (this._unsub && !this.hidden) { this._unsub(); this._unsub = null; } }
+  disconnectedCallback() { if (!this.hidden) liveCards.delete(this); if (this._unsub && !this.hidden) { this._unsub(); this._unsub = null; } }
 
   _ensureSubscribed() {
     if (this._unsub || !this._hass || !(this.isConnected || this.hidden)) return;
@@ -1588,8 +1591,9 @@ class TaskBoardBadge extends HTMLElement {
   _build() {
     const root = this.shadowRoot;
     this._body = h("div");
-    this._card = h("ha-card", {}, this._body);
-    root.replaceChildren(h("style", { textContent: BADGE_STYLE }), this._card);
+    this._update = updateBar();
+    this._card = h("ha-card", {}, this._update, this._body);
+    root.replaceChildren(h("style", { textContent: UPDATE_STYLE + BADGE_STYLE }), this._card);
     this._render();
   }
 
@@ -1616,9 +1620,10 @@ class TaskBoardBadge extends HTMLElement {
   _render() {
     if (!this._body || !this._hass || !TR.en) return;
     const { open, overdue, next } = this._counts();
+    this._update.label((key) => this._t(key));
     const show = this._cfg.show;
     // Nichts zu tun: auf Wunsch ganz ausblenden (im Karten-Editor bleibt die Vorschau sichtbar)
-    this._setHidden(this._cfg.hide_when_empty === true && this._loaded && !this.preview && !(show === "overdue" ? overdue : open));
+    this._setHidden(!updateReady && this._cfg.hide_when_empty === true && this._loaded && !this.preview && !(show === "overdue" ? overdue : open));
     const parts = [];
     if (show === "overdue") {
       parts.push(overdue ? h("span", { class: "late", text: this._t("badge_overdue", { n: overdue }) }) : h("span", { text: this._t("badge_no_overdue") }));

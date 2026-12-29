@@ -46,7 +46,7 @@ More in [Using Task Board](https://github.com/Teejay39/Task-Board/blob/main/docs
 1. **Settings → Devices & services → Add integration → Task Board** and choose language and card design
 2. Edit your dashboard → **Add card → Task Board**. All options are in the visual editor.
 
-The card loads itself, no dashboard resource needs to be added. After an update, open pages (for example a wall tablet) reload themselves once, as soon as nobody is typing or editing.
+The card loads itself, no dashboard resource needs to be added. After an update, open pages (for example a wall tablet) show **New version available** with a **Reload** button on every card, including the mini display. One tap reloads the page and updates all cards.
 
 ## Design
 
