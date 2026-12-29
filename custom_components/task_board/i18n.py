@@ -1,6 +1,7 @@
 """Texte der Benachrichtigungen (Deutsch / Englisch)."""
 from __future__ import annotations
 
+import unicodedata
 from datetime import date
 from typing import Any
 
@@ -33,7 +34,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "snooze_title": "🔔 Erinnerung: {title}",
         "snooze_body": "Wie gewünscht erinnert",
         "list_general": "Allgemein",
-        "line_list": "📂 {list}",
+        "line_list": "{list}",
         "turn_title": "🔄 Du bist dran: {title}",
         "turn_body": "",
         "turn_who_body": "{who} war zuletzt dran",
@@ -79,7 +80,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "snooze_title": "🔔 Reminder: {title}",
         "snooze_body": "Reminder as requested",
         "list_general": "General",
-        "line_list": "📂 {list}",
+        "line_list": "{list}",
         "turn_title": "🔄 Your turn: {title}",
         "turn_body": "",
         "turn_who_body": "{who} did the last round",
@@ -131,6 +132,11 @@ def format_date(lang: str, value: date) -> str:
     if lang == "de":
         return f"{weekday}., {value:%d.%m.%Y}"
     return f"{weekday}, {MONTHS_EN[value.month - 1]} {value.day}"
+
+
+def has_emoji(name: str) -> bool:
+    """Beginnt der Name mit einem eigenen Symbol? Dann ersetzt es den Ordner. (Wie EMOJI in der Karte.)"""
+    return bool(name) and (unicodedata.category(name[0]) in ("So", "Cn") or "\u20e3" in name[1:3])
 
 
 def general_list_name(lang: str) -> str:
@@ -219,7 +225,8 @@ def build_notification(
         lines.append(_t(lang, "line_repeat", label=_repeat_label(lang, task["repeat"])))
     if kind != "done":
         if list_name:
-            lines.append(_t(lang, "line_list", list=list_name))
+            label = _t(lang, "line_list", list=list_name)
+            lines.append(label if has_emoji(list_name) else f"📂 {label}")
         if task.get("category"):
             lines.append(_t(lang, "line_category", category=task["category"]))
         if task.get("priority") == "high":

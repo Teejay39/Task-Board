@@ -27,6 +27,7 @@
           "notifications": "Notifications",
           "tasks": "Tasks",
           "lists_persons": "Lists and people",
+          "rename_list": "Rename a list",
           "finish": "Done"
         }
       },
@@ -63,10 +64,30 @@
           "persons": "People to choose from (empty = all)"
         },
         "data_description": {
-          "lists": "Additional lists besides “General”, e.g. Household or Garden. Every list gets its own to-do list. Type a name and press Enter.",
+          "lists": "Additional lists besides “General”, e.g. Household or Garden. Every list gets its own to-do list. Type a name and press Enter. An emoji at the start becomes the icon, e.g. 🏠 Household. To rename a list, use “Rename a list”.",
           "persons": "Who can be assigned in the card. You choose from the people in Home Assistant."
         }
+      },
+      "rename_list": {
+        "title": "Rename a list",
+        "description": "Which list do you want to change?",
+        "data": {
+          "list": "List"
+        }
+      },
+      "rename_name": {
+        "title": "New name",
+        "data": {
+          "name": "Name"
+        },
+        "data_description": {
+          "name": "An emoji at the start becomes the list's icon, e.g. 🏠 Household. Tasks and the to-do list are kept."
+        }
       }
+    },
+    "error": {
+      "name_empty": "Please enter a name.",
+      "name_taken": "A list with this name already exists."
     }
   },
   "selector": {

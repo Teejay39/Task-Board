@@ -27,6 +27,7 @@
           "notifications": "Benachrichtigungen",
           "tasks": "Aufgaben",
           "lists_persons": "Listen und Personen",
+          "rename_list": "Liste umbenennen",
           "finish": "Fertig"
         }
       },
@@ -63,10 +64,30 @@
           "persons": "Personen zur Auswahl (leer = alle)"
         },
         "data_description": {
-          "lists": "Weitere Listen neben „Allgemein“, z. B. Haushalt oder Garten. Pro Liste entsteht eine eigene To-do-Liste. Namen eintippen und mit Enter bestätigen.",
+          "lists": "Weitere Listen neben „Allgemein“, z. B. Haushalt oder Garten. Pro Liste entsteht eine eigene To-do-Liste. Namen eintippen und mit Enter bestätigen. Ein Emoji am Anfang wird zum Symbol, z. B. 🏠 Haushalt. Umbenennen kannst du unter „Liste umbenennen“.",
           "persons": "Wer in der Karte zugewiesen werden kann. Zur Auswahl stehen die Personen aus Home Assistant."
         }
+      },
+      "rename_list": {
+        "title": "Liste umbenennen",
+        "description": "Welche Liste möchtest du ändern?",
+        "data": {
+          "list": "Liste"
+        }
+      },
+      "rename_name": {
+        "title": "Neuer Name",
+        "data": {
+          "name": "Name"
+        },
+        "data_description": {
+          "name": "Ein Emoji am Anfang wird zum Symbol der Liste, z. B. 🏠 Haushalt. Aufgaben und To-do-Liste bleiben erhalten."
+        }
       }
+    },
+    "error": {
+      "name_empty": "Bitte einen Namen eingeben.",
+      "name_taken": "Eine Liste mit diesem Namen gibt es schon."
     }
   },
   "selector": {

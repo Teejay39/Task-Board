@@ -115,7 +115,7 @@ All options, YAML examples and the mini display are described in [Cards](https:/
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Lists | none | Additional lists next to "General", for example Household or Garden. Type a name and press Enter |
+| Lists | none | Additional lists next to "General", for example Household or Garden. Type a name and press Enter. An emoji at the start becomes the list's icon. Rename lists under **Rename a list** |
 | People to choose from | all | Which `person` entities can be assigned (e.g. hide a car) |
 
 Notifications that tell you who did something need your login to be linked to a person

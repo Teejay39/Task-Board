@@ -7,6 +7,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.task_board.const import CONF_LISTS, CONF_NOTIFY
+from custom_components.task_board.i18n import build_notification
 from custom_components.task_board.manager import TaskManager, _clean_repeat, slugify
 from homeassistant.core import HomeAssistant
 
@@ -320,3 +321,9 @@ async def test_broken_task_does_not_stop_other_notifications(
         task = manager._normalize({"title": title, "assignees": ["person.a"]})
         await mgr._async_notify(["person.a"], task, "snooze")
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(("name", "line"), [("Haushalt", "📂 Haushalt"), ("🏠 Haushalt", "🏠 Haushalt"), ("1️⃣ Erstes", "1️⃣ Erstes")])
+def test_list_line_uses_own_emoji(name: str, line: str) -> None:
+    _title, body = build_notification("de", "assigned", {"title": "Saugen"}, list_name=name)
+    assert line in body.split("\n")

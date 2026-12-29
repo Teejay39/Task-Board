@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- **New: your own list icons.** Put an emoji at the start of a list name, for example 🏠 Household, and it replaces the folder 📂 in the card, the card editor and the notifications. Lists without an emoji show 📂 everywhere, also in the drop-down, where only "General" had it before.
+- **New: rename lists.** **Configure → Rename a list** changes the name and keeps its tasks, its to-do list and your cards. Before, a new name always meant a new, empty list.
+
 ## 0.11.4
 
 - **Fixed:** Reminders for tasks that repeat yearly were never sent. They now arrive and say **Yearly** or **Every 2 years**.
