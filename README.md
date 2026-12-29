@@ -30,11 +30,11 @@ More in [Using Task Board](https://github.com/Teejay39/Task-Board/blob/main/docs
 
 ## Installation
 
-### HACS (custom repository)
+### HACS
 
-1. HACS → three dots (top right) → **Custom repositories**
-2. Add `https://github.com/Teejay39/Task-Board` with category **Integration**
-3. Install **Task Board** and restart Home Assistant
+1. Open HACS and search for **Task Board**
+2. Select it and click **Download**
+3. Restart Home Assistant
 
 ### Manual
 
