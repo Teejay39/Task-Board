@@ -172,7 +172,7 @@ class TaskBoardOptionsFlow(OptionsFlow):
             {
                 vol.Required("list", default=lists[0]["id"]): SelectSelector(
                     SelectSelectorConfig(
-                        options=[{"value": i["id"], "label": i["name"]} for i in lists], mode=SelectSelectorMode.LIST
+                        options=[{"value": i["id"], "label": i["name"]} for i in lists], mode=SelectSelectorMode.DROPDOWN
                     )
                 )
             }
