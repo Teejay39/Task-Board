@@ -57,6 +57,8 @@
   "edit": "Edit",
   "delete": "Delete",
   "deleted": "“{title}” deleted",
+  "update_available": "New version available",
+  "update_reload": "Reload",
   "undo": "Undo",
   "mark_done": "Mark “{title}” as done",
   "mark_open": "Reopen “{title}”",

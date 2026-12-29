@@ -81,11 +81,11 @@ list: Household     # optional, empty = all lists
 | `show_undated` | `true` | With `days` set: still show tasks without a due date. Turn off to hide them |
 | `items` | `3` | How many of the next tasks to list below the numbers (0 to 10). `0` shows only the numbers. The list is sorted by due date, tasks without a date come last |
 | `show_persons` | `true` | Show the assigned people (as pictures) next to each task |
-| `hide_when_empty` | `false` | Hide the display completely when there is nothing to do (nothing open, or with `show: overdue` nothing overdue). It shows up again by itself, and stays visible while you edit the dashboard |
+| `hide_when_empty` | `false` | Hide the display completely when there is nothing to do (nothing open, or with `show: overdue` nothing overdue). It shows up again by itself, and stays visible while you edit the dashboard. It also appears after an update of the integration, to show the **Reload** button |
 | `icon` | `mdi:clipboard-check-outline` | Any icon |
 | `tap_action` | none | Optional, for example `action: navigate` to the page with the big card. Without it the display cannot be tapped |
 | `language` | `auto` | Language of the texts |
 
-The icon turns red when something is overdue. The display updates by itself.
+The icon turns red when something is overdue. The tasks update by themselves. After an update of the integration it shows **New version available** with a **Reload** button, like the big card.
 
 <p align="center"><img src="images/badge-designs.png" alt="The mini display in the Classic and the Modern design" width="420"></p>

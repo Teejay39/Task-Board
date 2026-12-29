@@ -1,9 +1,11 @@
-"""Auslieferung der Karte: nach einem Update muss der Browser von selbst die neue Datei laden."""
+"""Auslieferung der Karte: nach einem Update (und Neuladen) muss der Browser die neue Datei bekommen."""
 from __future__ import annotations
 
 import json
 import re
 from pathlib import Path
+
+import pytest
 
 from custom_components.task_board.const import CARD_URL, FRONTEND_VERSION, LOADER_URL
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
@@ -13,7 +15,7 @@ COMPONENT = Path(__file__).parent.parent / "custom_components" / "task_board"
 
 
 def test_versions_match() -> None:
-    """Bei jedem Release alle drei Stellen gemeinsam erhöhen, sonst laden offene Seiten nicht (oder unnötig) neu."""
+    """Bei jedem Release alle drei Stellen gemeinsam erhöhen, sonst erscheint der Hinweis „Neu laden“ nicht (oder unnötig)."""
     card = (COMPONENT / "frontend" / "task-board-card.js").read_text(encoding="utf-8")
     assert re.search(r'const FALLBACK_VERSION = "([^"]+)"', card)[1] == FRONTEND_VERSION
     assert json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))["version"] == FRONTEND_VERSION
@@ -50,3 +52,16 @@ def test_card_registers_after_home_assistant() -> None:
     card = (COMPONENT / "frontend" / "task-board-card.js").read_text(encoding="utf-8")
     assert 'customElements.whenDefined("home-assistant").then(register)' in card
     assert card.count("customElements.define(") == card.split("const register = () => {")[1].count("customElements.define(")
+
+
+def test_page_reloads_only_on_click() -> None:
+    """Kein automatisches Neuladen (Vorgabe aus der HACS-Prüfung): nur der Knopf lädt neu."""
+    card = (COMPONENT / "frontend" / "task-board-card.js").read_text(encoding="utf-8")
+    assert card.count("location.reload(") == 1
+    assert "onclick: () => location.reload()" in card
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_update_texts(language: str) -> None:
+    texts = json.loads((COMPONENT / "frontend" / "translations" / f"{language}.json").read_text(encoding="utf-8"))
+    assert texts["update_available"] and texts["update_reload"]

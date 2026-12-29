@@ -544,33 +544,34 @@ class TaskManager:
             service = (targets.get(person_id) or "").removeprefix("notify.")
             if not service:
                 continue
-            others = [self.person_name(p) or p for p in task["assignees"] if p != person_id]
-            names = {p: self.person_name(p) or p for p in task.get("rotation", [])}
-            list_id = self.list_of(task)
-            list_name = self.list_name(list_id) if list_id != DEFAULT_LIST else None
-            title, text = build_notification(
-                lang, kind, task, others=others, rotation_names=names, list_name=list_name, **ctx
-            )
-            data: dict[str, Any] = {"tag": f"{DOMAIN}_{task['id']}"}
-            if service.startswith("mobile_app_"):
-                data.update(
-                    {
-                        "group": DOMAIN,  # Android: Meldungen bündeln
-                        "channel": "Task Board",
-                        "color": "#0E8F6B",
-                        "notification_icon": "mdi:clipboard-check-outline",
-                        "push": {"thread-id": DOMAIN},  # iOS: Meldungen bündeln
-                    }
-                )
-                if task["priority"] == "high":  # sofort zustellen
-                    data.update({"ttl": 0, "priority": "high"})
-                if kind in ACTION_KINDS:
-                    done_label, snooze_label = action_labels(lang)
-                    data["actions"] = [
-                        {"action": f"TB_DONE:{task['id']}:{person_id}", "title": done_label},
-                        {"action": f"TB_SNOOZE:{task['id']}:{person_id}", "title": snooze_label},
-                    ]
+            # Alles im try: eine fehlerhafte Aufgabe darf die übrigen Erinnerungen nicht aufhalten
             try:
+                others = [self.person_name(p) or p for p in task["assignees"] if p != person_id]
+                names = {p: self.person_name(p) or p for p in task.get("rotation", [])}
+                list_id = self.list_of(task)
+                list_name = self.list_name(list_id) if list_id != DEFAULT_LIST else None
+                title, text = build_notification(
+                    lang, kind, task, others=others, rotation_names=names, list_name=list_name, **ctx
+                )
+                data: dict[str, Any] = {"tag": f"{DOMAIN}_{task['id']}"}
+                if service.startswith("mobile_app_"):
+                    data.update(
+                        {
+                            "group": DOMAIN,  # Android: Meldungen bündeln
+                            "channel": "Task Board",
+                            "color": "#0E8F6B",
+                            "notification_icon": "mdi:clipboard-check-outline",
+                            "push": {"thread-id": DOMAIN},  # iOS: Meldungen bündeln
+                        }
+                    )
+                    if task["priority"] == "high":  # sofort zustellen
+                        data.update({"ttl": 0, "priority": "high"})
+                    if kind in ACTION_KINDS:
+                        done_label, snooze_label = action_labels(lang)
+                        data["actions"] = [
+                            {"action": f"TB_DONE:{task['id']}:{person_id}", "title": done_label},
+                            {"action": f"TB_SNOOZE:{task['id']}:{person_id}", "title": snooze_label},
+                        ]
                 await self.hass.services.async_call(
                     "notify",
                     service,
