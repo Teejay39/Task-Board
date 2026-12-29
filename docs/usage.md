@@ -25,10 +25,11 @@ or under **Settings → Devices & services → Task Board → Configure → List
 - Every card shows **all lists** unless you set `list: Household` (name or ID). Then it only shows that list, and new tasks go there.
 - Without `list`, the form has a **list field**: start typing to pick a list, or type a new name and the list is created when you save (a note shows "New list ... will be created").
 - A card with `list: Garden` for a list that does not exist yet shows an empty board and creates the list with its first task.
-- Tasks show a 📂 chip, and `group_by: list` groups by list.
+- **Icons:** start a name with an emoji, for example `🏠 Household`, and it is used as the list's icon. Lists without one show 📂. `list: Household` also finds `🏠 Household`.
+- Tasks show a chip with the icon and name of their list, and `group_by: list` groups by list.
 - Every list gets its own **to-do list** entity, for example `todo.task_board_household`.
 - Existing tasks stay in "General". If you remove a list, its tasks move back to "General" (they come back if you add the list again with the same name).
-- Renaming a list creates a new list. Move its tasks over by editing them in the card.
+- To rename a list, use **Configure → Rename a list**. Tasks, the to-do list entity and cards keep working, also with `list:` set to the original name. (Removing a name and typing a new one under **Lists and people** creates a new list instead.)
 - Creating a list reloads the integration for a moment, because every list gets its own to-do list entity.
 
 ## Repeating tasks

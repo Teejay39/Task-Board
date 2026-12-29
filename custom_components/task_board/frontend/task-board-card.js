@@ -3,7 +3,7 @@
 /* Die Version kommt aus der Adresse, unter der die Karte geladen wurde (?v=<Version>-<Hash>). Damit erkennt sie, dass der
    Browser eine alte Version geladen hat. Der Notfallwert gilt nur, wenn die Adresse keine Version trägt; er muss zu
    FRONTEND_VERSION in const.py passen (ein Test prüft das). */
-const FALLBACK_VERSION = "0.11.4";
+const FALLBACK_VERSION = "0.12.0";
 const CARD_VERSION = new URL(import.meta.url).searchParams.get("v")?.match(/^\d+\.\d+\.\d+/)?.[0] || FALLBACK_VERSION;
 
 /* ===================== Hinweis nach einem Update =====================
@@ -151,6 +151,22 @@ const tr = (lang, key, params = {}) => {
   let s = TR[l]?.[key] ?? TR.en[key] ?? key;
   for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, v);
   return s;
+};
+
+// Beginnt der Listenname mit einem eigenen Symbol? Dann ersetzt es den Ordner. (Wie has_emoji in i18n.py.)
+const EMOJI = /^(\p{So}|.\uFE0F?\u20E3)/u;
+const listLabel = (name) => (EMOJI.test(name) ? name : `📂 ${name}`);
+// Wie slugify in manager.py, damit „list: Haushalt“ auch „🏠 Haushalt“ findet
+const slugify = (text) => text.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+  .normalize("NFKD").replace(/[^\x00-\x7f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+// ID der Liste zu Name oder ID, sonst null. Genauer Name vor ID vor ähnlicher Schreibweise.
+const findList = (lists, text) => {
+  const want = String(text || "").trim().toLowerCase();
+  if (!want) return null;
+  const slug = slugify(want);
+  const found = lists.find((l) => l.name.toLowerCase() === want) || lists.find((l) => l.id.toLowerCase() === want)
+    || (slug && (lists.find((l) => l.id === slug) || lists.find((l) => slugify(l.name) === slug)));
+  return found ? found.id : null;
 };
 
 const h = (tag, props = {}, ...kids) => {
@@ -534,11 +550,7 @@ class TaskBoardCard extends HTMLElement {
     if (!raw) return null;
     return { id: this._findList(raw), raw };
   }
-  _findList(text) {
-    const want = String(text || "").trim().toLowerCase();
-    if (!want) return null;
-    return this._lists.find((l) => l.id.toLowerCase() === want || l.name.toLowerCase() === want)?.id ?? null;
-  }
+  _findList(text) { return findList(this._lists, text); }
   _listsShown() { return this._lists.length > 1 && !this._scope(); } // Chips und Gruppen
   _canPickList() { return this._hasField("list") && !this._scope(); } // Eingabefeld im Formular
   _listName(id) { return this._lists.find((l) => l.id === id)?.name || id; }
@@ -553,11 +565,11 @@ class TaskBoardCard extends HTMLElement {
     const [general, ...others] = this._lists.map((l) => l.name);
     const text = this._listInput.value.trim();
     if (general && !this._listInput._new && this._findList(text) === this._lists[0].id) this._listInput.value = "";
-    this._syncPicker(this._listSelect, this._listInput, others, general && `📂 ${general}`, this._t("list_option_new"));
+    this._syncPicker(this._listSelect, this._listInput, others, general && listLabel(general), this._t("list_option_new"), listLabel);
   }
   /* Auswahlfeld zu einem Textfeld: Der Wert steht immer im Textfeld, sichtbar ist es nur für einen neuen Namen.
      Ohne Auswahlmöglichkeiten (emptyLabel fehlt) bleibt es beim Textfeld. */
-  _syncPicker(select, input, names, emptyLabel, newLabel) {
+  _syncPicker(select, input, names, emptyLabel, newLabel, label = (n) => n) {
     select.hidden = !emptyLabel;
     if (!emptyLabel) { input.hidden = false; return; }
     const sig = JSON.stringify([emptyLabel, newLabel, names]);
@@ -565,7 +577,7 @@ class TaskBoardCard extends HTMLElement {
       select._sig = sig;
       select.replaceChildren(
         h("option", { value: "", text: emptyLabel }),
-        ...names.map((n) => h("option", { value: `=${n}`, text: n })),
+        ...names.map((n) => h("option", { value: `=${n}`, text: label(n) })),
         h("option", { value: "+", text: newLabel })
       );
     }
@@ -1126,7 +1138,7 @@ class TaskBoardCard extends HTMLElement {
     else if (due) meta.push(h("span", { class: `due ${due.cls}`, text: due.text }));
     if (d.includes("repeat") && task.repeat && !task.done) meta.push(h("span", { text: `↻ ${this._repeatLabel(task.repeat)}` }));
     if (d.includes("category") && task.category) meta.push(h("span", { class: "chip cat", text: `#${task.category}` }));
-    if (d.includes("list") && this._listsShown() && (task.list || "general") !== "general") meta.push(h("span", { class: "chip cat", text: `📂 ${this._listName(task.list || "general")}` }));
+    if (d.includes("list") && this._listsShown() && (task.list || "general") !== "general") meta.push(h("span", { class: "chip cat", text: listLabel(this._listName(task.list || "general")) }));
     if (d.includes("persons"))
       for (const s of task.assignees.map((id) => this._hass?.states[id]).filter(Boolean))
         meta.push(this._personChip(s, this._cfg.person_display));
@@ -1204,7 +1216,7 @@ class TaskBoardCard extends HTMLElement {
       return order.filter((k) => groups.has(k)).map((k) => groups.get(k));
     }
     if (mode === "list") {
-      for (const t of sorted) put(t.list || "general", this._listName(t.list || "general"), t);
+      for (const t of sorted) put(t.list || "general", listLabel(this._listName(t.list || "general")), t);
       const order = [...this._lists.map((l) => l.id), ...[...groups.keys()].filter((k) => !this._lists.some((l) => l.id === k))];
       return order.filter((k) => groups.has(k)).map((k) => groups.get(k));
     }
@@ -1294,7 +1306,7 @@ class TaskBoardCardEditor extends HTMLElement {
   _lang() { return pickLang("auto", this._hass); }
 
   _sections(lang) {
-    const listOptions = [{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: l.name }))];
+    const listOptions = [{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: listLabel(l.name) }))];
     const select = (options, extra = {}) => ({ select: { mode: "dropdown", options, ...extra } });
     const multi = (options) => ({ select: { multiple: true, mode: "list", options } });
     const o = (values, prefix) => values.map((v) => ({ value: v, label: tr(lang, `${prefix}_${v}`) }));
@@ -1527,9 +1539,8 @@ class TaskBoardBadge extends HTMLElement {
   /* Offene und überfällige Aufgaben für diese Anzeige (Liste und Person aus der Konfiguration) */
   _counts() {
     let tasks = this._tasks.filter((t) => !t.done);
-    const rawList = String(this._cfg.list || "").trim().toLowerCase();
-    if (rawList) {
-      const id = this._lists.find((l) => l.id.toLowerCase() === rawList || l.name.toLowerCase() === rawList)?.id;
+    if (String(this._cfg.list || "").trim()) {
+      const id = findList(this._lists, this._cfg.list);
       tasks = id ? tasks.filter((t) => (t.list || "general") === id) : [];
     }
     const person = this._cfg.person === "me" ? this._meId() : this._cfg.person;
@@ -1675,7 +1686,7 @@ class TaskBoardBadgeEditor extends HTMLElement {
     return [
       { name: "title", selector: { text: {} } },
       { name: "design", selector: select(["auto", "classic", "modern"].map((v) => ({ value: v, label: tr(lang, `opt_design_${v}`) }))) },
-      { name: "list", selector: select([{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: l.name }))], { custom_value: true }) },
+      { name: "list", selector: select([{ value: "", label: tr(lang, "opt_list_all") }, ...(this._lists || []).map((l) => ({ value: l.id, label: listLabel(l.name) }))], { custom_value: true }) },
       { name: "person", selector: select([{ value: "", label: tr(lang, "opt_person_all") }, { value: "me", label: tr(lang, "opt_person_me") }, ...persons]) },
       { name: "show", selector: select(["both", "open", "overdue"].map((v) => ({ value: v, label: tr(lang, `opt_show_${v}`) }))) },
       { name: "days", selector: { number: { min: 0, max: 365, step: 1, mode: "box" } } },

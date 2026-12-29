@@ -21,6 +21,7 @@ from .const import (
     CONF_DEFAULT_DUE,
     CONF_LANGUAGE,
     CONF_LEAD_DAYS,
+    CONF_LIST_IDS,
     CONF_LISTS,
     CONF_NOTIFY,
     CONF_NOTIFY_ASSIGN,
@@ -85,6 +86,34 @@ def slugify(name: str) -> str:
         text = text.replace(src, dst)
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "_", text).strip("_") or "list"
+
+
+def assign_list_ids(names: list[str], ids: dict[str, str], reserved: set[str]) -> dict[str, str]:
+    """Die zu speichernden IDs: bekannte bleiben, neue Namen bekommen bei Bedarf eine freie ID.
+
+    Nötig, wenn die ID aus dem Namen schon zu einer umbenannten Liste gehört („Auto“ heißt jetzt „Wagen“
+    und es kommt ein neues „Auto“ dazu) oder der Name nur aus Emojis besteht.
+    """
+    names = [str(n).strip() for n in names]
+    result = {n: ids[n] for n in names if n in ids}
+    owners = {result.get(n) or slugify(n): n for n in names if n in result}
+    for name in names:
+        if not name or name in result:
+            continue
+        base = slugify(name)
+        owner = owners.get(base)
+        if owner is None and base not in reserved:
+            owners[base] = name
+            continue
+        # Gleiche Schreibweise wie eine vorhandene Liste („Kueche“ / „Küche“): wie bisher keine zweite Liste
+        if base in reserved or (base != "list" and slugify(owner) == base) or owner.casefold() == name.casefold():
+            continue
+        number = 2
+        while f"{base}_{number}" in owners:
+            number += 1
+        result[name] = f"{base}_{number}"
+        owners[result[name]] = name
+    return result
 
 
 def _clean_repeat(value: Any) -> dict[str, Any] | None:
@@ -215,9 +244,10 @@ class TaskManager:
         general = general_list_name(self.language)
         defs = [{"id": DEFAULT_LIST, "name": general}]
         seen = {DEFAULT_LIST, slugify(general)}  # „Allgemein“/„General“ gibt es schon
+        ids = self._opt(CONF_LIST_IDS, {})
         for name in self._opt(CONF_LISTS, []) or []:
             name = str(name).strip()
-            list_id = slugify(name) if name else ""
+            list_id = (ids.get(name) or slugify(name)) if name else ""
             if list_id and list_id not in seen:
                 seen.add(list_id)
                 defs.append({"id": list_id, "name": name[:40]})
@@ -229,9 +259,56 @@ class TaskManager:
         if not text:
             return None
         folded = text.casefold()
-        for item in self.list_defs():
-            if folded in (item["id"], item["name"].casefold()) or slugify(text) == item["id"]:
-                return item["id"]
+        lists = self.list_defs()
+        slug = slugify(text)
+        # Genauer Name vor ID vor ähnlicher Schreibweise („Haushalt“ findet „🏠 Haushalt“)
+        for matches in (
+            lambda i: folded == i["name"].casefold(),
+            lambda i: folded == i["id"],
+            lambda i: slug != "list" and slug == i["id"],
+            lambda i: slug != "list" and slug == slugify(i["name"]),
+        ):
+            for item in lists:
+                if matches(item):
+                    return item["id"]
+        return None
+
+    def list_options(self, names: list[str], ids: dict[str, str] | None = None) -> dict[str, Any]:
+        """Optionen für diese Listennamen (mit den IDs, die sich nicht aus dem Namen ergeben)."""
+        reserved = {DEFAULT_LIST, slugify(general_list_name(self.language))}
+        ids = self._opt(CONF_LIST_IDS, {}) if ids is None else ids
+        result: dict[str, Any] = {CONF_LISTS: names}
+        new_ids = assign_list_ids(names, ids, reserved)
+        if new_ids or CONF_LIST_IDS in self.entry.options:
+            result[CONF_LIST_IDS] = new_ids
+        return result
+
+    def rename_list(self, list_id: str, name: str) -> str | None:
+        """Liste umbenennen. Die ID bleibt, damit Aufgaben, To-do-Liste und Karten weiterlaufen.
+
+        Gibt None zurück, sonst den Fehler: "name_empty" oder "name_taken".
+        """
+        name = str(name).strip()[:40]
+        if not name:
+            return "name_empty"
+        lists = self.list_defs()
+        old = next((i["name"] for i in lists if i["id"] == list_id and list_id != DEFAULT_LIST), None)
+        if old is None:
+            return None
+        slug = slugify(name)
+        for item in lists:
+            if item["id"] != list_id and (
+                item["name"].casefold() == name.casefold() or (slug != "list" and slugify(item["name"]) == slug)
+            ):
+                return "name_taken"
+        stored = [str(n).strip() for n in self._opt(CONF_LISTS, []) or []]
+        names = list(dict.fromkeys(name if n[:40] == old else n for n in stored))
+        ids = {n: i for n, i in self._opt(CONF_LIST_IDS, {}).items() if n[:40] != old}
+        if list_id != slugify(name):
+            ids[name] = list_id
+        self.hass.config_entries.async_update_entry(
+            self.entry, options={**self.entry.options, **self.list_options(names, ids)}
+        )
         return None
 
     def resolve_list(self, value: Any) -> str:
@@ -252,7 +329,7 @@ class TaskManager:
             return DEFAULT_LIST
         names = [*(self._opt(CONF_LISTS, []) or []), name]
         self.hass.config_entries.async_update_entry(
-            self.entry, options={**self.entry.options, CONF_LISTS: names}
+            self.entry, options={**self.entry.options, **self.list_options(names)}
         )
         return self.find_list(name) or DEFAULT_LIST
 

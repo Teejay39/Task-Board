@@ -15,6 +15,7 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
     TimeSelector,
 )
 
@@ -36,12 +37,14 @@ from .const import (
     DEFAULT_DUE,
     DEFAULT_LANGUAGE,
     DEFAULT_LEAD_DAYS,
+    DEFAULT_LIST,
     DEFAULT_REMINDER_TIME,
     DEFAULT_RETENTION_DAYS,
     DOMAIN,
     DUE_OFFSETS,
 )
 from .i18n import resolve_language
+from .manager import TaskManager
 
 HIDDEN_NOTIFY = {"send_message", "persistent_notification"}
 
@@ -94,9 +97,17 @@ class TaskBoardOptionsFlow(OptionsFlow):
     """Menü mit Kategorien: erst Allgemein und Benachrichtigungen (wie bei allen Integrationen), dann das Eigene."""
 
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(
-            step_id="init", menu_options=["general", "notifications", "tasks", "lists_persons", "finish"]
-        )
+        options = ["general", "notifications", "tasks", "lists_persons"]
+        if self._own_lists():
+            options.append("rename_list")
+        return self.async_show_menu(step_id="init", menu_options=[*options, "finish"])
+
+    def _manager(self) -> TaskManager:
+        # Nur für die Listen: liest und schreibt die Optionen, braucht keine geladenen Aufgaben
+        return TaskManager(self.hass, self.config_entry)
+
+    def _own_lists(self) -> list[dict[str, str]]:
+        return [i for i in self._manager().list_defs() if i["id"] != DEFAULT_LIST]
 
     async def _save(self, changes: dict):
         """Sofort speichern und zurück ins Menü. Nur die Werte dieser Kategorie ändern sich, alle anderen bleiben."""
@@ -135,7 +146,7 @@ class TaskBoardOptionsFlow(OptionsFlow):
             names = (n.strip()[:40] for n in user_input.get(CONF_LISTS, []))
             return await self._save(
                 {
-                    CONF_LISTS: list(dict.fromkeys(n for n in names if n)),
+                    **self._manager().list_options(list(dict.fromkeys(n for n in names if n))),
                     CONF_PERSONS: user_input.get(CONF_PERSONS, []),
                 }
             )
@@ -151,6 +162,34 @@ class TaskBoardOptionsFlow(OptionsFlow):
             }
         )
         return self.async_show_form(step_id="lists_persons", data_schema=schema)
+
+    async def async_step_rename_list(self, user_input=None):
+        lists = self._own_lists()
+        if user_input is not None:
+            self._rename_id = user_input["list"]
+            return await self.async_step_rename_name()
+        schema = vol.Schema(
+            {
+                vol.Required("list", default=lists[0]["id"]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[{"value": i["id"], "label": i["name"]} for i in lists], mode=SelectSelectorMode.LIST
+                    )
+                )
+            }
+        )
+        return self.async_show_form(step_id="rename_list", data_schema=schema)
+
+    async def async_step_rename_name(self, user_input=None):
+        errors: dict[str, str] = {}
+        current = next((i["name"] for i in self._own_lists() if i["id"] == self._rename_id), "")
+        if user_input is not None:
+            current = user_input.get("name", "")
+            error = self._manager().rename_list(self._rename_id, current)
+            if error is None:
+                return await self.async_step_init()
+            errors["name"] = error
+        schema = vol.Schema({vol.Optional("name", description={"suggested_value": current}): TextSelector()})
+        return self.async_show_form(step_id="rename_name", data_schema=schema, errors=errors)
 
     def _notify_service_options(self) -> list[str]:
         try:
