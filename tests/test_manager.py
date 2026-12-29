@@ -1,6 +1,8 @@
 """Wiederholungen, Reihum und Erledigen/Rückgängig im TaskManager."""
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
@@ -247,6 +249,53 @@ def test_every_repeat_unit_has_a_text(language: str) -> None:
     for unit in REPEAT_UNITS:
         for every in (1, 2, 3):
             build_notification(language, "snooze", {"title": "x", "repeat": {"unit": unit, "every": every}})
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize(
+    ("kind", "ctx"),
+    [
+        ("due", {"today": date(2026, 3, 10)}),  # heute fällig
+        ("due", {"today": date(2026, 3, 9)}),  # morgen
+        ("due", {"today": date(2026, 3, 1)}),  # bald
+        ("overdue", {"days": 1}),
+        ("overdue", {"days": 3}),
+        ("assigned", {"who": "Anna"}),
+        ("assigned", {}),
+        ("snooze", {}),
+        ("turn", {"who": "Anna"}),
+        ("turn", {}),
+        ("done", {"who": "Anna"}),
+        ("done", {}),
+    ],
+)
+def test_every_notification_kind_builds(language: str, kind: str, ctx: dict) -> None:
+    """Jede Art von Nachricht in jeder Sprache, mit allen Zusatzzeilen."""
+    from custom_components.task_board.i18n import build_notification
+
+    task = {
+        "title": "Müll",
+        "due": "2026-03-10T18:30",
+        "repeat": {"unit": "week", "every": 2},
+        "rotation": ["person.a", "person.b"],
+        "category": "Haushalt",
+        "priority": "high",
+        "notes": "Gelbe Tonne",
+    }
+    title, text = build_notification(
+        language, kind, task, others=["Ben", "Cleo"], list_name="Küche", **ctx
+    )
+    assert title and text
+    assert "{" not in title + text
+
+
+def test_languages_have_the_same_texts() -> None:
+    from custom_components.task_board.i18n import MESSAGES, action_labels
+
+    assert set(MESSAGES) == {"de", "en"}
+    assert set(MESSAGES["de"]) == set(MESSAGES["en"])
+    for language in MESSAGES:
+        assert all(action_labels(language))
 
 
 async def test_broken_task_does_not_stop_other_notifications(
