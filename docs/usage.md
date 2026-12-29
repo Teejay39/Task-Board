@@ -71,6 +71,6 @@ The messages "a task was assigned to you" and "it's your turn" are information o
 
 ## Troubleshooting
 
-**The card looks old after an update.** Restart Home Assistant after updating in HACS. Open dashboards then show **New version available**
+**The card looks old after an update.** Restart Home Assistant after updating in the Marketplace. Open dashboards then show **New version available**
 on every card; tap **Reload**. If a card still looks old, reload the page with `Ctrl+Shift+R`
 (in the mobile app: *Settings → Companion app → Debugging → Reset frontend cache*).
