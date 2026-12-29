@@ -36,6 +36,10 @@ More in [Using Task Board](https://github.com/Teejay39/Task-Board/blob/main/docs
 2. Select it and click **Download**
 3. Restart Home Assistant
 
+Or open Task Board in your HACS directly with this button:
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Teejay39&repository=Task-Board&category=integration)
+
 ### Manual
 
 1. Copy `custom_components/task_board` to `/config/custom_components/task_board`
