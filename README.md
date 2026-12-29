@@ -30,22 +30,13 @@ More in [Using Task Board](https://github.com/Teejay39/Task-Board/blob/main/docs
 
 ## Installation
 
-### Marketplace
+### HACS
 
-From Home Assistant 2026.11, Task Board is available in the [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Teejay39&repository=Task-Board&category=integration).
-
-Use this button to go directly to the repository in the Marketplace:
+1. Open HACS and search for **Task Board**
+2. Select it and click **Download**
+3. Restart Home Assistant
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Teejay39&repository=Task-Board&category=integration)
-
-*or*
-
-1. Go to **Settings → Marketplace**
-2. Search for **Task Board**
-3. Open it and select **Install**
-4. Restart Home Assistant
-
-On versions before 2026.11, search for **Task Board** in HACS instead.
 
 ### Manual
 
